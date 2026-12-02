@@ -32,6 +32,8 @@ enum AccessibilityIdentifier {
     static let apiMockingBodyRow = "sentinel.apiMocking.bodyRow"
     static let apiMockingBodyEditor = "sentinel.apiMocking.body"
     static let apiMockingSaveButton = "sentinel.apiMocking.save"
+    static let apiMockingRequestToastSwitch = "sentinel.apiMocking.requestToastSwitch"
+    static let apiMockingToast = "sentinel.apiMocking.toast"
     static let macConnectionSwitch = "sentinel.macConnection.switch"
     static let macConnectionConfirmButton = "sentinel.macConnection.confirm"
 }

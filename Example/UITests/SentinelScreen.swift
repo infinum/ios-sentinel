@@ -29,6 +29,9 @@ struct SentinelScreen {
 
     var openButton: XCUIElement { app.buttons["example.openSentinel"] }
 
+    /// The API mocking toast Sentinel shows over the app.
+    var toast: XCUIElement { element("sentinel.apiMocking.toast") }
+
     func open(file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(
             openButton.waitForExistence(timeout: 5),
@@ -38,16 +41,42 @@ struct SentinelScreen {
         )
         openButton.tap()
         XCTAssertTrue(
-            tabBar.waitForExistence(timeout: 5),
+            tab("Tools").waitForExistence(timeout: 5),
             "Sentinel didn't open",
             file: file,
             line: line
         )
     }
 
-    /// Swipes the Sentinel sheet away.
+    /// Taps the example app's crash button and waits for the app to go down.
+    func crashApp(file: StaticString = #filePath, line: UInt = #line) {
+        let crashButton = app.buttons["example.crash"]
+        XCTAssertTrue(
+            crashButton.waitForExistence(timeout: 5),
+            "The example app isn't showing",
+            file: file,
+            line: line
+        )
+        crashButton.tap()
+        XCTAssertTrue(
+            app.wait(for: .notRunning, timeout: 10),
+            "The app didn't crash",
+            file: file,
+            line: line
+        )
+    }
+
+    /// Drags the Sentinel sheet down to the bottom of the screen. `swipeDown` isn't enough: its drag
+    /// scales with the element, and an inline navigation bar is too short to pull the sheet away.
     func dismiss(file: StaticString = #filePath, line: UInt = #line) {
-        app.navigationBars.firstMatch.swipeDown(velocity: .fast)
+        let start = app.navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95))
+        start.press(
+            forDuration: 0.05,
+            thenDragTo: end,
+            withVelocity: .fast,
+            thenHoldForDuration: 0
+        )
         XCTAssertTrue(
             waitUntilHittable(openButton),
             "Sentinel didn't close",
@@ -58,10 +87,13 @@ struct SentinelScreen {
 
     // MARK: - Sentinel
 
-    var tabBar: XCUIElement { app.tabBars.firstMatch }
-
+    /// Finds a tab by its title. It doesn't look inside `app.tabBars`: on some devices (iPhone Duo on
+    /// iOS 27) SwiftUI shows the tabs as a side rail, which isn't exposed as a tab bar. The empty
+    /// identifier keeps out the list rows and the back button, which can carry the same title.
     func tab(_ title: String) -> XCUIElement {
-        tabBar.buttons[title]
+        app.buttons
+            .matching(NSPredicate(format: "label == %@ AND identifier == ''", title))
+            .firstMatch
     }
 
     func selectTab(_ title: String) {
@@ -88,8 +120,10 @@ struct SentinelScreen {
         toolRow.tap()
     }
 
+    /// Taps the back button by its identifier: on iOS 27 it isn't a descendant of the navigation bar,
+    /// and with the tabs in a side rail it sits at the top of the rail instead.
     func goBack() {
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["BackButton"].firstMatch.tap()
     }
 
     func search(for text: String, file: StaticString = #filePath, line: UInt = #line) {
@@ -118,6 +152,16 @@ struct SentinelScreen {
             object: element
         )
         return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
+    }
+
+    /// Swipes up until `element` is in the hierarchy. Lists are lazy, so a row below the fold doesn't
+    /// exist until it scrolls in, which happens on short screens like the iPhone Duo's. Once it
+    /// exists, `tap()` scrolls it the rest of the way, even from under the keyboard.
+    func scrollTo(_ element: XCUIElement, maxSwipes: Int = 5) -> Bool {
+        for _ in 0..<maxSwipes where !element.exists {
+            app.swipeUp()
+        }
+        return element.exists
     }
 
     func waitUntilGone(_ element: XCUIElement, timeout: TimeInterval = 5) -> Bool {

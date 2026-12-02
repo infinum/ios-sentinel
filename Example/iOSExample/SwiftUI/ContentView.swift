@@ -3,7 +3,6 @@
 //  Example-iOS
 //
 //  Created by Nikola Simunko on 22.09.2025..
-//  Copyright © 2025 CocoaPods. All rights reserved.
 //
 
 import SwiftUI
@@ -20,12 +19,19 @@ struct ContentView: View {
         NavigationView {
             ZStack(alignment: .topTrailing) {
                 VStack(spacing: 24) {
-                    Text("Shake the device to open Sentinel")
+                    Text("Shake the device or tap the button to open Sentinel")
                         .font(.title2)
                         .multilineTextAlignment(.center)
 
+                    // The UI tests get their own button, which goes through the shake trigger.
                     if LaunchEnvironment.isUITesting {
                         openSentinelButton
+                        crashButton
+                    } else {
+                        Button("Open Sentinel") {
+                            NotificationCenter.default.post(name: .openSentinel, object: nil)
+                        }
+                        .buttonStyle(.borderedProminent)
                     }
                 }
                 .padding()
@@ -63,5 +69,17 @@ private extension ContentView {
             UIApplication.shared.motionEnded(.motionShake, with: nil)
         }
         .accessibilityIdentifier("example.openSentinel")
+    }
+
+    /// Crashes the app so the UI tests have a real crash for the Crash Detection tool to list.
+    var crashButton: some View {
+        Button("Crash") {
+            NSException(
+                name: NSExceptionName("SentinelUITestCrash"),
+                reason: "Raised by the UI tests",
+                userInfo: nil
+            ).raise()
+        }
+        .accessibilityIdentifier("example.crash")
     }
 }

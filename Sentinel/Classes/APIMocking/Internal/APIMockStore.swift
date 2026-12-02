@@ -22,9 +22,18 @@ final class APIMockStore: APIMockStoring {
     @Published private(set) var localMocks: [APIMock]
     @Published private(set) var enabledIDs: Set<String>
     @Published private(set) var isMockingEnabled: Bool
+    /// The tester's choice of request toasts, which wins over the app's.
+    @Published private(set) var requestToastOverride: Bool?
     let isEditable = true
 
+    /// Whether a toast shows each time a mock answers a request.
+    var showsRequestToasts: Bool {
+        requestToastOverride ?? requestToastDefault
+    }
+
     // MARK: - Private properties
+
+    private var requestToastDefault = false
 
     private let persistence: APIMockPersistence
     private let matcher: APIMockMatcher
@@ -42,6 +51,7 @@ final class APIMockStore: APIMockStoring {
         isMockingEnabled = state.isMockingEnabled
         enabledIDs = state.enabledIDs
         localMocks = state.localMocks
+        requestToastOverride = state.showsRequestToasts
         matcher.update(activeMocks: activeMocks)
     }
 }
@@ -73,6 +83,21 @@ extension APIMockStore {
 
     func warning(for mock: APIMock) -> String? {
         mock.warning
+    }
+}
+
+// MARK: - Toasts
+
+extension APIMockStore {
+
+    /// What the app passed to the tool, used until a tester changes it.
+    func setRequestToastDefault(_ showsRequestToasts: Bool) {
+        requestToastDefault = showsRequestToasts
+    }
+
+    func setShowsRequestToasts(_ showsRequestToasts: Bool) {
+        requestToastOverride = showsRequestToasts
+        didChange()
     }
 }
 
@@ -140,7 +165,8 @@ private extension APIMockStore {
             APIMockPersistence.State(
                 isMockingEnabled: isMockingEnabled,
                 enabledIDs: enabledIDs,
-                localMocks: localMocks
+                localMocks: localMocks,
+                showsRequestToasts: requestToastOverride
             )
         )
     }

@@ -59,7 +59,9 @@ extension IntegrationTests {
             #expect(HTTPCookieStorage.shared.cookies?.isEmpty ?? true)
         }
 
+        // `clearAll` clears defaults and cookies on the main queue, so it must be called from there.
         @Test("Clearing everything empties the temporary and Caches directories")
+        @MainActor
         func clearAll() async throws {
             let temporaryFile = FileSystemCleaner.temporaryDirectoryURL.appendingPathComponent("sentinel-tests.txt")
             let cachesFile = try #require(FileSystemCleaner.url(for: .cachesDirectory)).appendingPathComponent("sentinel-tests.txt")
@@ -75,6 +77,28 @@ extension IntegrationTests {
             #expect(!FileManager.default.fileExists(atPath: temporaryFile.path))
             #expect(!FileManager.default.fileExists(atPath: cachesFile.path))
             #expect(!passwordExists())
+        }
+
+        @Test("Clearing everything keeps the API mocks")
+        @MainActor
+        func clearAllKeepsAPIMocks() async throws {
+            let mocksFile = APIMockPersistence.defaultFileURL
+            let previousMocks = try? Data(contentsOf: mocksFile)
+            defer {
+                if let previousMocks {
+                    try? previousMocks.write(to: mocksFile)
+                } else {
+                    try? FileManager.default.removeItem(at: mocksFile)
+                }
+            }
+            APIMockPersistence(fileURL: mocksFile).save(APIMockPersistence.State())
+            try #require(FileManager.default.fileExists(atPath: mocksFile.path))
+
+            _ = await withCheckedContinuation { continuation in
+                AppDataCleaner.clearAll { continuation.resume(returning: $0) }
+            }
+
+            #expect(FileManager.default.fileExists(atPath: mocksFile.path))
         }
     }
 }

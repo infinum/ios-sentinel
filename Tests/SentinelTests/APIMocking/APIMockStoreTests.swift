@@ -165,6 +165,48 @@ struct APIMockStoreTests {
         #expect(!reloaded.isMockingEnabled)
     }
 
+    @Test("Request toasts follow the app until a tester switches them, and the choice is saved")
+    func requestToasts() {
+        let store = makeStore()
+        store.setRequestToastDefault(true)
+        #expect(store.showsRequestToasts)
+
+        store.setShowsRequestToasts(false)
+
+        let reloaded = makeStore()
+        reloaded.setRequestToastDefault(true)
+        #expect(!reloaded.showsRequestToasts)
+    }
+
+    @Test("A file saved before request toasts could be switched follows the app")
+    func requestToastsMissingFromAnOlderFile() throws {
+        let fileURL = directory.url.appendingPathComponent("APIMocking.json")
+        try Data(#"{ "isMockingEnabled": true, "enabledIDs": [], "localMocks": [] }"#.utf8).write(to: fileURL)
+
+        let store = makeStore()
+        store.setRequestToastDefault(true)
+
+        #expect(store.requestToastOverride == nil)
+        #expect(store.showsRequestToasts)
+    }
+
+    @Test("A copy of a mock with an infinite delay is saved and loaded")
+    func infiniteDelayIsSaved() {
+        let store = makeStore()
+        let hanging = APIMock(
+            name: "Hanging",
+            url: .wildcard("/orders"),
+            body: .json("[]"),
+            delay: .infinity
+        )
+        let copy = APIMockDraft(copying: hanging).makeMock()
+
+        store.save(copy)
+
+        #expect(makeStore().localMocks == [copy])
+        #expect(makeStore().localMocks.first?.delay == 3600)
+    }
+
     @Test("A file that can't be read is moved aside instead of being overwritten")
     func corruptFile() throws {
         try directory.createFile(named: "APIMocking.json", contents: "not json")
@@ -187,6 +229,26 @@ struct APIMockStoreTests {
         #expect(store.isMockingEnabled)
         #expect(store.localMocks.map(\.id) == ["local.1"])
         #expect(store.localMocks.first?.response == .http(statusCode: 200, headers: [:], body: .json("")))
+    }
+
+    @Test(
+        "A saved mock with a value this version doesn't know is skipped",
+        arguments: [
+            #""networkError": "renamedError""#,
+            #""method": "BREW""#,
+            #""matchKind": "glob""#
+        ]
+    )
+    func unknownValueIsSkipped(field: String) throws {
+        try directory.createFile(
+            named: "APIMocking.json",
+            contents: #"{ "localMocks": [{ "id": "local.1", "name": "Unknown", "pattern": "/a", "# + field + #" }, "#
+                + #"{ "id": "local.2", "name": "Known", "pattern": "/b", "networkError": "timedOut" }] }"#
+        )
+
+        let store = makeStore()
+
+        #expect(store.localMocks.map(\.id) == ["local.2"])
     }
 }
 
