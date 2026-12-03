@@ -8,7 +8,8 @@
 import SwiftUI
 
 /// Demonstrates `ClearAppDataTool`: save the current state, clear the app data from Sentinel, then
-/// relaunch — both values should read as empty again. Also seeds sample crashes for `CrashDetectionTool`.
+/// relaunch — both values should read as empty again. Also seeds sample crashes for `CrashDetectionTool`
+/// and freezes the main thread for `HangDetectionTool`.
 ///
 /// Also demonstrates `APIMockingTool`: switch on a repository mock in Sentinel, then fetch the repository.
 struct MenuView: View {
@@ -35,6 +36,17 @@ struct MenuView: View {
             Section(footer: Text("Fills the Crash Detection tool with sample crashes.")) {
                 Button("Add sample crashes") {
                     SampleCrashes.seed()
+                }
+            }
+
+            Section(
+                header: Text("Hang detection"),
+                footer: Text("Freezes the main thread. On a device, MetricKit reports the hang to the Hang Detection tool shortly after it ends or on a later launch.")
+            ) {
+                ForEach([3, 10], id: \.self) { seconds in
+                    Button("Freeze main thread for \(seconds) s") {
+                        Thread.sleep(forTimeInterval: TimeInterval(seconds))
+                    }
                 }
             }
 

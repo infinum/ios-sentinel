@@ -20,6 +20,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         }
         setupSentinel()
         logSamplePulseEntries()
+        LaunchEnvironment.scheduleSimulatedHang()
         return true
     }
 }
@@ -69,6 +70,7 @@ private extension AppDelegate {
                 baseUrlTool,
                 colorChangeTool,
                 CrashDetectionTool(),
+                HangDetectionTool(),
                 ClearAppDataTool(),
                 CustomLocationTool(),
                 apiMockingTool,

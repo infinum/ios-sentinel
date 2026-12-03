@@ -349,6 +349,20 @@ var colorChangeTool: Tool {
 
 The crash list can be searched by crash name, date or stack trace.
 
+#### HangDetectionTool
+
+*HangDetectionTool* keeps the hang reports MetricKit delivers (`MXHangDiagnostic`), along with watchdog terminations (`0x8badf00d` crash diagnostics), which are hangs that never ended because the system killed the app. Unlike a stack trace taken from inside the app, a MetricKit report has the main thread's call stack sampled while it was blocked, and collecting it costs nothing at runtime. The tool is available on iOS and macOS.
+
+Create the tool early, e.g. on app start-up, because creating it starts collecting. MetricKit hands each report over only once, so the tool saves it to disk as soon as it arrives. Reports arrive shortly after the hang ends or on a later launch, and only on a physical device: MetricKit doesn't deliver them in the simulator. To forward reports elsewhere as well, pass a handler; it is called on MetricKit's background queue:
+
+```swift
+HangDetectionTool(reportReceiveHandler: { report in
+    logger.error("\(report.textReport)")
+})
+```
+
+The details screen shows each thread's heaviest path (at every level, the frame with the most samples), the attributed thread first. Frames from a binary loaded in the running app, i.e. a report from the same build, are symbolicated in place; the rest show the binary and offset. The text report and the raw `MXCallStackTree` JSON can be shared or copied.
+
 #### Database tool
 
 *DatabaseImportExportTool* gives the ability to import or export the database file which is located in the documents folder of the app. The tool is available on iOS and MacOS.

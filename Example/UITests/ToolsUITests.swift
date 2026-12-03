@@ -36,6 +36,16 @@ final class ToolsUITests: XCTestCase {
         XCTAssertTrue(screen.app.staticTexts["No crashes available"].waitForExistence(timeout: 5))
     }
 
+    func testHangDetectionShowsAnEmptyListAfterReset() {
+        let screen = SentinelScreen.launch()
+        screen.open()
+
+        screen.openTool(ToolNames.hangDetection)
+
+        XCTAssertTrue(screen.app.staticTexts["No hang reports available"].waitForExistence(timeout: 5))
+        XCTAssertTrue(screen.element("sentinel.hangs.deleteAll").exists)
+    }
+
     func testCrashIsListedAfterARelaunchAndCanBeDeleted() {
         let screen = SentinelScreen.launch()
         screen.crashApp()

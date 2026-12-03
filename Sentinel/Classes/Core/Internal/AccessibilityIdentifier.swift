@@ -24,6 +24,8 @@ enum AccessibilityIdentifier {
     static let userDefaultsSaveButton = "sentinel.userDefaults.save"
     static let userDefaultsDeleteButton = "sentinel.userDefaults.delete"
     static let crashesDeleteAllButton = "sentinel.crashes.deleteAll"
+    static let hangsDeleteAllButton = "sentinel.hangs.deleteAll"
+    static let hangsShareMenu = "sentinel.hangs.share"
     static let apiMockingMasterSwitch = "sentinel.apiMocking.masterSwitch"
     static let apiMockingNewButton = "sentinel.apiMocking.new"
     static let apiMockingNameField = "sentinel.apiMocking.name"

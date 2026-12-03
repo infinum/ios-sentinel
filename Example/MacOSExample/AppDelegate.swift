@@ -48,6 +48,7 @@ private extension AppDelegate {
                 UserDefaultsTool(),
                 baseUrlTool,
                 CrashDetectionTool(),
+                HangDetectionTool(),
                 apiMockingTool
             ],
             preferences: optionSwitchItems

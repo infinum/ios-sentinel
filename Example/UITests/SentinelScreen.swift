@@ -222,10 +222,11 @@ enum ToolNames {
     static let baseURL = "Base URL"
     static let colorChange = "Color Change Tool"
     static let crashDetection = "Crash Detection Tool"
+    static let hangDetection = "Hang Detection Tool"
     static let clearAppData = "Clear App Data"
     static let customLocation = "Custom Location"
     static let apiMocking = "API Mocking"
     static let pulse = "Pulse"
 
-    static let all = [userDefaults, baseURL, colorChange, crashDetection, clearAppData, customLocation, apiMocking, pulse]
+    static let all = [userDefaults, baseURL, colorChange, crashDetection, hangDetection, clearAppData, customLocation, apiMocking, pulse]
 }

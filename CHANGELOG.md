@@ -2,6 +2,12 @@
 
 All notable changes to Sentinel are listed here. The version is the git tag; see [GitHub releases](https://github.com/infinum/ios-sentinel/releases) for every release.
 
+## [Unreleased]
+
+### Added
+
+- `HangDetectionTool` (iOS, macOS) keeps the hang reports MetricKit delivers (`MXHangDiagnostic`) and watchdog terminations (`0x8badf00d`), with each thread's heaviest sampled call stack, symbolicated in the app when the report is from the running build. Reports can be shared as text or as the raw call stack JSON, or forwarded through a handler. The example app has buttons that freeze the main thread, to trigger a hang on a device.
+
 ## [3.0.0]
 
 ### Breaking changes
