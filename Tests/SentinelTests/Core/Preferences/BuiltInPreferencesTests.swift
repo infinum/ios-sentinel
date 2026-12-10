@@ -8,7 +8,9 @@
 import Testing
 @testable import Sentinel
 
+// Reads UIKit scene state on iOS, which must happen on the main thread.
 @Suite("Built-in preferences")
+@MainActor
 struct BuiltInPreferencesTests {
 
     private let isolatedDefaults = IsolatedUserDefaults()

@@ -56,6 +56,8 @@ If several runtimes have a simulator with the same name, pass its `id=` instead 
 
 **Triggers.** `Triggers.shake` works by swizzling `UIApplication.motionEnded(_:with:)` and reposting it as a notification; `screenshot` and `notification(forName:)` wrap `NotificationTrigger`.
 
+**Scenes.** On iOS every scene lookup goes through `HostingScene` (`Core/Internal/HostingScene.swift`), which picks the foreground-active app scene that contains the key window, because an iPad app can have several active scenes and `connectedScenes` is unordered. The trigger picks the scene once and passes it down to `SourceScreenProvider`'s `in:` methods and to the Device info. New code that needs a scene or window must use `HostingScene` rather than scanning `connectedScenes`.
+
 **Show touches.** On iOS, `Core/Internal/TouchVisualizer.swift` lazily swizzles `UIWindow.sendEvent(_:)` for the built-in Show touches toggle, and `createTabItems` puts that section in front of the app's preferences unless `Configuration.showsTouchesToggle` is `false`. Both public entry points call `restoreBuiltInPreferences(for:)` so a toggle left on reinstalls the hook at launch (restoring lazily would wait until Sentinel is first opened); a new entry point needs the call too.
 
 **The `Tool` protocol differs per platform** because navigation differs: on iOS a tool provides `var content: any View`; on macOS it provides `func createContent(selection: Binding<String?>) -> any View`, where setting `selection` to `nil` navigates back. Every tool implements the right one behind `#if os(macOS)`. List-style tools are usually built from `ToolTable` + `ToolTableSection` + `ToolTableItem` (`navigation`, `toggle`, `customInfo`, `performance`, `custom`) instead of a bespoke view.

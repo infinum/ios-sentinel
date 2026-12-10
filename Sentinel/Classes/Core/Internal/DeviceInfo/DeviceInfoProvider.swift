@@ -12,9 +12,16 @@ enum DeviceInfoProvider {
 
     // MARK: - Internal properties
 
+    #if os(iOS)
+    /// Describes the scene the user is in, or any scene when none is in the foreground.
+    static var sections: [CustomInfoTool.Section] {
+        sections(for: HostingScene.current(fallBackToAnyScene: true))
+    }
+    #else
     static var sections: [CustomInfoTool.Section] {
         [deviceSection, powerSection, screenSection, localeSection, accessibilitySection]
     }
+    #endif
 }
 
 // MARK: - Shared helpers

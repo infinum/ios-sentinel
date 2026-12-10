@@ -19,7 +19,42 @@ public protocol SourceScreenProvider {
 
     /// Dismisses Sentinel, used if the user triggers the showing of Sentinel but it is already shown
     func dismiss()
+
+    #if os(iOS)
+    /// Presents Sentinel in the given window scene.
+    ///
+    /// Sentinel calls this when it knows which scene the user is in, so a custom provider can present in that scene.
+    /// The default implementation calls `showTools(for:)`.
+    func showTools(for view: some View, in scene: UIWindowScene)
+
+    /// Checks if Sentinel is already shown in the given window scene.
+    ///
+    /// The default implementation calls `isShown()`.
+    func isShown(in scene: UIWindowScene) -> Bool
+
+    /// Dismisses Sentinel from the given window scene.
+    ///
+    /// The default implementation calls `dismiss()`.
+    func dismiss(in scene: UIWindowScene)
+    #endif
 }
+
+#if os(iOS)
+public extension SourceScreenProvider {
+
+    func showTools(for view: some View, in scene: UIWindowScene) {
+        showTools(for: view)
+    }
+
+    func isShown(in scene: UIWindowScene) -> Bool {
+        isShown()
+    }
+
+    func dismiss(in scene: UIWindowScene) {
+        dismiss()
+    }
+}
+#endif
 
 /// Provides possible source screens used for presenting the Sentinel.
 public enum SourceScreenProviders {
@@ -51,34 +86,41 @@ public struct DefaultSourceScreenProvider: SourceScreenProvider {
         NSApplication.shared.windows.first(where: { $0.contentViewController is NSHostingController<SentinelTabBarView> })?.close()
     }
     #else
-    
+
     public func showTools(for view: some View) {
-        topMostController()?.present(UIHostingController(rootView: view), animated: true)
+        guard let scene = HostingScene.current() else { return }
+        showTools(for: view, in: scene)
     }
 
     public func isShown() -> Bool {
-        topMostController() is UIHostingController<SentinelTabBarView>
+        guard let scene = HostingScene.current() else { return false }
+        return isShown(in: scene)
     }
 
     public func dismiss() {
-        topMostController()?.dismiss(animated: true)
+        guard let scene = HostingScene.current() else { return }
+        dismiss(in: scene)
+    }
+
+    public func showTools(for view: some View, in scene: UIWindowScene) {
+        topMostController(in: scene)?.present(UIHostingController(rootView: view), animated: true)
+    }
+
+    public func isShown(in scene: UIWindowScene) -> Bool {
+        topMostController(in: scene) is UIHostingController<SentinelTabBarView>
+    }
+
+    public func dismiss(in scene: UIWindowScene) {
+        topMostController(in: scene)?.dismiss(animated: true)
     }
 
     // MARK: - Private methods
 
-    private func topMostController() -> UIViewController? {
-        let keyWindow = UIApplication.shared.connectedScenes
-                .filter { $0.activationState == .foregroundActive }
-                .compactMap { $0 as? UIWindowScene }
-                .first?.windows
-                .filter(\.isKeyWindow)
-                .first
-
-        guard let window = keyWindow, let rootViewController = window.rootViewController else {
+    /// The scene is already chosen, so its own key window is the one to use.
+    private func topMostController(in scene: UIWindowScene) -> UIViewController? {
+        guard var topController = scene.keyWindow?.rootViewController else {
             return nil
         }
-
-        var topController = rootViewController
 
         while let newTopController = topController.presentedViewController {
             topController = newTopController

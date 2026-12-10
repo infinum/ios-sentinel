@@ -14,10 +14,10 @@ extension Sentinel {
     static func createTabItems(
         with tools: [Tool],
         preferences: [PreferencesTool.Section],
-        showsTouchesToggle: Bool = true
+        showsTouchesToggle: Bool = true,
+        report: SentinelReport = SentinelReport()
     ) -> [SentinelTabItem] {
         let builtIn = showsTouchesToggle ? builtInPreferences : []
-        let report = SentinelReport()
         return [
             SentinelTabItem(tab: .device, report: report),
             SentinelTabItem(tab: .application, report: report),
