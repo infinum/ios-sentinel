@@ -11,6 +11,7 @@ All notable changes to Sentinel are listed here. The version is the git tag; see
 ### Fixed
 
 - On iPad, Sentinel picked an arbitrary one of the foreground-active window scenes. It now uses the scene that contains the app's key window to present itself, check whether it is shown, dismiss itself, show the API mock toast and fill the Device tab and the exported report (screen, window size, safe-area insets, orientation and appearance). Each window toggles its own Sentinel, and external display scenes are ignored. Sentinel also didn't open when the key window was in a different scene than the first foreground-active one. ([#77](https://github.com/infinum/ios-sentinel/issues/77))
+- A trigger that fires off the main thread, such as a `NotificationTrigger` with a background queue, presented Sentinel off the main thread. Sentinel now moves to the main thread before it presents or dismisses itself.
 
 ## [3.0.0]
 

@@ -34,23 +34,12 @@ public final class Sentinel {
         Self.restoreBuiltInPreferences(for: configuration)
         self.configuration = configuration
         configuration.trigger?.subscribe {
-            let provider = configuration.sourceScreenProvider
-            #if os(iOS)
-            // Pick the scene once, so checking, dismissing and presenting all work in the same window.
-            if let scene = HostingScene.current() {
-                guard !provider.isShown(in: scene) else {
-                    provider.dismiss(in: scene)
-                    return
-                }
-                provider.showTools(for: Self.createSentinelView(with: configuration, scene: scene), in: scene)
-                return
+            // A trigger can fire on any queue (`NotificationTrigger` takes one), but scenes and presenting need the main thread.
+            if Thread.isMainThread {
+                Self.toggleTools(with: configuration)
+            } else {
+                DispatchQueue.main.async { Self.toggleTools(with: configuration) }
             }
-            #endif
-            guard !provider.isShown() else {
-                provider.dismiss()
-                return
-            }
-            provider.showTools(for: Self.createSentinelView(with: configuration))
         }
     }
 
@@ -69,6 +58,27 @@ public final class Sentinel {
         createSentinelView(with: configuration, report: SentinelReport(deviceSections: DeviceInfoProvider.sections(for: scene)))
     }
     #endif
+
+    /// Dismisses Sentinel when it is shown, and presents it otherwise.
+    private static func toggleTools(with configuration: Configuration) {
+        let provider = configuration.sourceScreenProvider
+        #if os(iOS)
+        // Pick the scene once, so checking, dismissing and presenting all work in the same window.
+        if let scene = HostingScene.current() {
+            guard !provider.isShown(in: scene) else {
+                provider.dismiss(in: scene)
+                return
+            }
+            provider.showTools(for: createSentinelView(with: configuration, scene: scene), in: scene)
+            return
+        }
+        #endif
+        guard !provider.isShown() else {
+            provider.dismiss()
+            return
+        }
+        provider.showTools(for: createSentinelView(with: configuration))
+    }
 
     private static func createSentinelView(with configuration: Configuration, report: SentinelReport) -> SentinelTabBarView {
         restoreBuiltInPreferences(for: configuration)

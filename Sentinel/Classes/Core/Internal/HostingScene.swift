@@ -73,7 +73,6 @@ extension HostingScene {
     ///   Only the Device info should pass `true`: presenting Sentinel or showing a toast in a scene that isn't on
     ///   screen yet would go unseen.
     static func current(fallBackToAnyScene: Bool = false) -> UIWindowScene? {
-        dispatchPrecondition(condition: .onQueue(.main))
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         return pick(from: scenes, fallBackToAnyScene: fallBackToAnyScene, traits: traits(of:))
     }
