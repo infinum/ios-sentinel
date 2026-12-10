@@ -151,7 +151,32 @@ public protocol Trigger {
 
 The `sourceScreenProvider` object is of type `SourceScreenProvider` which shows the *Sentinel* main View. Currently, one type is supported, `default`, and the initializer will default to it.
 
-On iOS the `SourceScreenProvider.default` finds the current top ViewController, and presents *Sentinel* on top of it.
+On iOS the `SourceScreenProvider.default` finds the current top ViewController in the window the user is in, and presents *Sentinel* on top of it.
+
+On iPad an app can have several windows (Split View, Stage Manager, multiple windows). *Sentinel* uses the window scene which contains the app's key window to present itself, to check whether it is shown, to dismiss itself, to show the API mock toast and to fill the Device tab. Scenes on an external display or AirPlay screen are ignored. Each window has its own *Sentinel*: if it is open in window A and the trigger fires in window B, it opens in B as well, and triggering it in B again closes only B.
+
+A custom `SourceScreenProvider` on iOS can implement three more methods, which get the `UIWindowScene` *Sentinel* picked. They have default implementations which call `showTools(for:)`, `isShown()` and `dismiss()`, so an existing provider keeps compiling and works as before. Implement them to present in the right window on iPad. When no scene is foreground-active, *Sentinel* calls the methods without a scene.
+
+```swift
+struct CustomSourceScreenProvider: SourceScreenProvider {
+
+    func showTools(for view: some View) { /* ... */ }
+    func isShown() -> Bool { /* ... */ }
+    func dismiss() { /* ... */ }
+
+    func showTools(for view: some View, in scene: UIWindowScene) {
+        scene.keyWindow?.rootViewController?.present(UIHostingController(rootView: view), animated: true)
+    }
+
+    func isShown(in scene: UIWindowScene) -> Bool {
+        scene.keyWindow?.rootViewController?.presentedViewController is UIHostingController<SentinelTabBarView>
+    }
+
+    func dismiss(in scene: UIWindowScene) {
+        scene.keyWindow?.rootViewController?.dismiss(animated: true)
+    }
+}
+```
 
 On MacOS the `SourceScreenProvider.default` finds the current top window, and presents a new modal Window on top of it.
 
