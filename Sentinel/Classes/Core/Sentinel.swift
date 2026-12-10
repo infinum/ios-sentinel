@@ -6,6 +6,9 @@
 //
 
 import Foundation
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// Defines singleton instance of the Sentinel.
 ///
@@ -31,11 +34,23 @@ public final class Sentinel {
         Self.restoreBuiltInPreferences(for: configuration)
         self.configuration = configuration
         configuration.trigger?.subscribe {
-            guard !configuration.sourceScreenProvider.isShown() else {
-                configuration.sourceScreenProvider.dismiss()
+            let provider = configuration.sourceScreenProvider
+            #if os(iOS)
+            // Pick the scene once, so checking, dismissing and presenting all work in the same window.
+            if let scene = HostingScene.current() {
+                guard !provider.isShown(in: scene) else {
+                    provider.dismiss(in: scene)
+                    return
+                }
+                provider.showTools(for: Self.createSentinelView(with: configuration, scene: scene), in: scene)
                 return
             }
-            configuration.sourceScreenProvider.showTools(for: Self.createSentinelView(with: configuration))
+            #endif
+            guard !provider.isShown() else {
+                provider.dismiss()
+                return
+            }
+            provider.showTools(for: Self.createSentinelView(with: configuration))
         }
     }
 
@@ -43,11 +58,25 @@ public final class Sentinel {
     ///
     /// - Parameter configuration: The configuration used to setup current instance of the Sentinel.
     public static func createSentinelView(with configuration: Configuration) -> SentinelTabBarView {
+        createSentinelView(with: configuration, report: SentinelReport())
+    }
+
+    // MARK: - Internal methods
+
+    #if os(iOS)
+    /// Creates the Sentinel View with tools, its Device tab describing the given scene.
+    static func createSentinelView(with configuration: Configuration, scene: UIWindowScene) -> SentinelTabBarView {
+        createSentinelView(with: configuration, report: SentinelReport(deviceSections: DeviceInfoProvider.sections(for: scene)))
+    }
+    #endif
+
+    private static func createSentinelView(with configuration: Configuration, report: SentinelReport) -> SentinelTabBarView {
         restoreBuiltInPreferences(for: configuration)
         let tabItems = createTabItems(
             with: configuration.tools,
             preferences: configuration.preferences,
-            showsTouchesToggle: configuration.showsTouchesToggle
+            showsTouchesToggle: configuration.showsTouchesToggle,
+            report: report
         )
 
         return SentinelTabBarView(tabs: tabItems)

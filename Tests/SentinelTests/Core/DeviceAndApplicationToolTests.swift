@@ -9,7 +9,9 @@ import Foundation
 import Testing
 @testable import Sentinel
 
+// Reads UIKit scene state on iOS, which must happen on the main thread.
 @Suite("Device and Application tabs")
+@MainActor
 struct DeviceAndApplicationToolTests {
 
     // MARK: - DeviceTool

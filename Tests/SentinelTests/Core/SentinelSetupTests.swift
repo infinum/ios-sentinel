@@ -8,7 +8,9 @@
 import Testing
 @testable import Sentinel
 
+// Reads UIKit scene state on iOS, which must happen on the main thread.
 @Suite("Sentinel setup")
+@MainActor
 struct SentinelSetupTests {
 
     // A fresh instance instead of `Sentinel.shared`, so tests don't share configuration.
