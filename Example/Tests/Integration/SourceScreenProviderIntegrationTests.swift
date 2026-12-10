@@ -37,7 +37,7 @@ extension IntegrationTests {
         @Test("Sentinel is presented in a given scene and dismissed from it through the protocol")
         func presentAndDismissInScene() async throws {
             let provider: any SourceScreenProvider = DefaultSourceScreenProvider()
-            let scene = try #require(hostScene())
+            let scene = try #require(HostingScene.current())
             let view = Sentinel.createSentinelView(with: Sentinel.Configuration(tools: []), scene: scene)
 
             provider.showTools(for: view, in: scene)
@@ -51,19 +51,13 @@ extension IntegrationTests {
         func sceneMethodsFallBackToSceneLessOnes() throws {
             let recorder = RecordingSourceScreenProvider()
             let provider: any SourceScreenProvider = recorder
-            let scene = try #require(hostScene())
+            let scene = try #require(HostingScene.current())
 
             provider.showTools(for: Text("Sentinel"), in: scene)
             #expect(provider.isShown(in: scene))
             provider.dismiss(in: scene)
 
             #expect(recorder.calls == ["showTools", "isShown", "dismiss"])
-        }
-
-        private func hostScene() -> UIWindowScene? {
-            UIApplication.shared.connectedScenes
-                .compactMap { $0 as? UIWindowScene }
-                .first { $0.activationState == .foregroundActive }
         }
 
         private func isPresenting() -> Bool {

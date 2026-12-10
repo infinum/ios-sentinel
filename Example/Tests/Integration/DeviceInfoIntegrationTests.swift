@@ -31,11 +31,7 @@ extension IntegrationTests {
 
         @Test("The screen section describes the foreground scene")
         func screenSection() throws {
-            let hostScene = try #require(
-                UIApplication.shared.connectedScenes
-                    .compactMap { $0 as? UIWindowScene }
-                    .first { $0.activationState == .foregroundActive }
-            )
+            let hostScene = try #require(HostingScene.current())
 
             let rows = DeviceInfoProvider.screenSection(for: hostScene).items.map(\.title)
 
