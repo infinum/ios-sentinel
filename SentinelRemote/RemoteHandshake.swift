@@ -1,15 +1,11 @@
 //
 //  RemoteHandshake.swift
-//  Sentinel
+//  SentinelRemote
 //
 //  Created by Nikola Simunko on 13.10.2026..
 //
 
 import Foundation
-import Sentinel
-#if os(iOS)
-import UIKit
-#endif
 
 /// The first two frames of a connection, sent as plain JSON. They agree on the keys that seal every later frame.
 enum RemoteHandshake {
@@ -59,24 +55,20 @@ package struct RemoteDeviceInfo: Codable, Equatable, Identifiable {
     package var appName: String
     package var bundleID: String
     package var appVersion: String
-}
 
-#if os(iOS)
-
-extension RemoteDeviceInfo {
-
-    package static func current(id: String) -> RemoteDeviceInfo {
-        let info = Bundle.main.infoDictionary ?? [:]
-        let appName = info["CFBundleDisplayName"] as? String ?? info["CFBundleName"] as? String ?? "App"
-        return RemoteDeviceInfo(
-            id: id,
-            deviceName: UIDevice.current.name,
-            systemVersion: "\(UIDevice.current.systemName) \(UIDevice.current.systemVersion)",
-            appName: appName,
-            bundleID: Bundle.main.bundleIdentifier ?? "",
-            appVersion: info["CFBundleShortVersionString"] as? String ?? ""
-        )
+    package init(
+        id: String,
+        deviceName: String,
+        systemVersion: String,
+        appName: String,
+        bundleID: String,
+        appVersion: String
+    ) {
+        self.id = id
+        self.deviceName = deviceName
+        self.systemVersion = systemVersion
+        self.appName = appName
+        self.bundleID = bundleID
+        self.appVersion = appVersion
     }
 }
-
-#endif

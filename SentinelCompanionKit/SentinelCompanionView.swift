@@ -1,6 +1,6 @@
 //
 //  SentinelCompanionView.swift
-//  Sentinel
+//  SentinelCompanionKit
 //
 //  Created by Nikola Simunko on 13.10.2026..
 //

@@ -1,6 +1,6 @@
 //
-//  SentinelCompanionTests.swift
-//  SentinelTests
+//  CompanionDeviceTests.swift
+//  SentinelCompanionTests
 //
 //  Created by Nikola Simunko on 13.10.2026..
 //
@@ -16,7 +16,7 @@ import Testing
 @testable import SentinelRemote
 
 @Suite("Sentinel Companion")
-struct SentinelCompanionTests {
+struct CompanionDeviceTests {
 
     // MARK: - Device
 

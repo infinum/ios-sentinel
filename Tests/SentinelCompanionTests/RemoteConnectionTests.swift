@@ -1,6 +1,6 @@
 //
 //  RemoteConnectionTests.swift
-//  SentinelTests
+//  SentinelCompanionTests
 //
 //  Created by Nikola Simunko on 13.10.2026..
 //

@@ -1,6 +1,6 @@
 //
 //  DeviceSession.swift
-//  Sentinel
+//  SentinelMacConnection
 //
 //  Created by Nikola Simunko on 13.10.2026..
 //

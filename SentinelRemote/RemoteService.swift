@@ -1,12 +1,11 @@
 //
 //  RemoteService.swift
-//  Sentinel
+//  SentinelRemote
 //
 //  Created by Nikola Simunko on 13.10.2026..
 //
 
 import Network
-import Sentinel
 
 /// How Sentinel finds Sentinel Companion and connects to it.
 package enum RemoteService {

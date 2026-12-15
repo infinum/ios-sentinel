@@ -1,13 +1,12 @@
 //
 //  RemotePairingKeyStore.swift
-//  Sentinel
+//  SentinelRemote
 //
 //  Created by Nikola Simunko on 13.10.2026..
 //
 
 import CryptoKit
 import Foundation
-import Sentinel
 
 /// Remembers the pairing keys a device or a Mac shares with the other side, by the other side's id.
 ///

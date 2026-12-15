@@ -1,6 +1,6 @@
 //
 //  RemoteConnection.swift
-//  Sentinel
+//  SentinelRemote
 //
 //  Created by Nikola Simunko on 13.10.2026..
 //
@@ -8,7 +8,6 @@
 import CryptoKit
 import Foundation
 import Network
-import Sentinel
 
 /// One connection between Sentinel in an app and Sentinel Companion.
 ///

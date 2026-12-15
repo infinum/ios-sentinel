@@ -1,13 +1,12 @@
 //
 //  RemoteCrypto.swift
-//  Sentinel
+//  SentinelRemote
 //
 //  Created by Nikola Simunko on 13.10.2026..
 //
 
 import CryptoKit
 import Foundation
-import Sentinel
 
 // A device and a Mac pair once. Each sends a one-time Curve25519 public key, both derive the same secret,
 // and each shows a six-digit code computed from it. Matching codes mean nobody in between swapped the keys,

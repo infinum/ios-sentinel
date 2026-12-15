@@ -1,12 +1,11 @@
 //
 //  RemoteFrame.swift
-//  Sentinel
+//  SentinelRemote
 //
 //  Created by Nikola Simunko on 13.10.2026..
 //
 
 import Foundation
-import Sentinel
 
 /// Splits the TCP stream between Sentinel and Sentinel Companion into frames: a big-endian `UInt32` length
 /// followed by that many bytes.

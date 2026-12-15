@@ -1,12 +1,11 @@
 //
 //  RemoteBacklog.swift
-//  Sentinel
+//  SentinelRemote
 //
 //  Created by Nikola Simunko on 13.10.2026..
 //
 
 import Foundation
-import Sentinel
 
 /// Counts the bytes a connection handed to the network that haven't gone out yet, and decides which
 /// droppable messages to leave out while there are too many.
