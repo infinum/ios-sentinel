@@ -81,7 +81,7 @@ package struct RemoteNetworkEntry: Codable, Equatable, Identifiable, Sendable {
     }
 
     /// Roughly the bytes the entry takes, to keep the buffered entries within a budget.
-    var approximateSize: Int {
+    package var approximateSize: Int {
         let headers = (requestHeaders.merging(responseHeaders) { first, _ in first })
             .reduce(0) { $0 + $1.key.utf8.count + $1.value.utf8.count }
         return url.utf8.count + headers + (requestBody?.data.count ?? 0) + (responseBody?.data.count ?? 0)
