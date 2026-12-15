@@ -11,11 +11,14 @@ import Sentinel
 import SentinelRemote
 import SwiftUI
 
-/// What the window shows before a device is opened: the devices that connected since launch.
+/// What the window shows before a device is opened, or when switching: the devices that connected since launch.
 struct ConnectView: View {
 
     @ObservedObject var server: RemoteDeviceServer
+    /// The device the window had open, if any, which the toolbar offers to go back to.
+    let openDevice: RemoteDevice?
     let open: (RemoteDevice) -> Void
+    let back: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -42,6 +45,17 @@ struct ConnectView: View {
         .padding(24)
         .frame(maxWidth: 560, maxHeight: .infinity)
         .frame(maxWidth: .infinity)
+        .toolbar {
+            ToolbarItem(placement: .navigation) {
+                if let openDevice {
+                    Button(action: back) {
+                        Label("Back to \(openDevice.info.appName)", systemImage: "chevron.left")
+                    }
+                    .labelStyle(.titleAndIcon)
+                    .keyboardShortcut(.cancelAction)
+                }
+            }
+        }
     }
 }
 
