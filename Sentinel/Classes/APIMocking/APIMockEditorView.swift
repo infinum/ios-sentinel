@@ -8,9 +8,9 @@
 import SwiftUI
 
 /// What the mock editor sheet opens with.
-struct APIMockEditorRoute: Identifiable {
+package struct APIMockEditorRoute: Identifiable {
 
-    enum Mode {
+    package enum Mode {
         /// A new local mock, blank or copied from another mock.
         case create
         case editLocal
@@ -18,12 +18,17 @@ struct APIMockEditorRoute: Identifiable {
         case viewApp
     }
 
-    let id = UUID()
-    let mode: Mode
-    let draft: APIMockDraft
+    package let id = UUID()
+    package let mode: Mode
+    package let draft: APIMockDraft
+
+    package init(mode: Mode, draft: APIMockDraft) {
+        self.mode = mode
+        self.draft = draft
+    }
 }
 
-struct APIMockEditorView: View {
+package struct APIMockEditorView: View {
 
     private enum Field: Hashable {
         case name
@@ -46,7 +51,7 @@ struct APIMockEditorView: View {
     @State private var isSharing = false
     @State private var shareItems: [Any] = []
 
-    init(
+    package init(
         route: APIMockEditorRoute,
         isEditable: Bool,
         save: @escaping (APIMock) -> Void,
@@ -61,7 +66,7 @@ struct APIMockEditorView: View {
         _draft = State(initialValue: route.draft)
     }
 
-    var body: some View {
+    package var body: some View {
         #if os(iOS)
         NavigationView {
             form
@@ -109,7 +114,6 @@ struct APIMockEditorView: View {
             }
             .padding(16)
         }
-        .frame(minWidth: 520, minHeight: 600)
         #endif
     }
 }

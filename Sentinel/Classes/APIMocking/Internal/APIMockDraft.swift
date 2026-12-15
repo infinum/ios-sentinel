@@ -55,7 +55,7 @@ package struct APIMockDraft: Equatable {
     }
 
     /// The draft of an existing mock.
-    init(mock: APIMock) {
+    package init(mock: APIMock) {
         id = mock.id
         name = mock.name
         description = mock.description

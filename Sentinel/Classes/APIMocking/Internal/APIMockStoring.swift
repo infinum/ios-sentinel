@@ -35,12 +35,12 @@ extension APIMockStoring {
 
     /// Mocks that answer requests, in the order they're tried: local mocks first, as testers make them to
     /// override what the app ships with.
-    var activeMocks: [APIMock] {
+    package var activeMocks: [APIMock] {
         guard isMockingEnabled else { return [] }
         return (localMocks + appMocks).filter(isEnabled)
     }
 
-    func isEnabled(_ mock: APIMock) -> Bool {
+    package func isEnabled(_ mock: APIMock) -> Bool {
         enabledIDs.contains(mock.id)
     }
 }

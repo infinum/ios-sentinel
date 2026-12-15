@@ -21,20 +21,32 @@ struct SessionView: View {
 
     @State private var filter = TimelineFilter()
     @State private var selectedID: TimelineItem.ID?
+    @State private var editor: APIMockEditorRoute?
+    @State private var isShowingMocks = false
 
     var body: some View {
         VStack(spacing: 0) {
             banners
-            HSplitView {
-                TimelineTable(
-                    items: filteredItems,
-                    selection: $selectedID,
-                    followsNewest: !device.timeline.isPaused && selectedID == nil
-                )
-                .frame(minWidth: 420)
-                inspector
-                    .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
+            HStack(spacing: 0) {
+                HSplitView {
+                    TimelineTable(
+                        items: filteredItems,
+                        selection: $selectedID,
+                        followsNewest: !device.timeline.isPaused && selectedID == nil
+                    )
+                    .frame(minWidth: 420)
+                    inspector
+                        .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
+                }
+                if let editor {
+                    Divider()
+                    MockSidePanel(route: editor, store: mockStore) {
+                        self.editor = nil
+                    }
+                    .transition(.move(edge: .trailing))
+                }
             }
+            .animation(.default, value: editor?.id)
         }
         .navigationTitle(device.info.appName)
         .searchable(text: $filter.searchText, placement: .toolbar, prompt: "URL, method or status")
@@ -63,6 +75,18 @@ struct SessionView: View {
                     Label("Clear", systemImage: "trash")
                 }
                 .disabled(device.timeline.items.isEmpty && device.timeline.pendingItems.isEmpty)
+                Button {
+                    isShowingMocks.toggle()
+                } label: {
+                    Label(mocksTitle, systemImage: "theatermasks")
+                        .labelStyle(.titleAndIcon)
+                }
+                .popover(isPresented: $isShowingMocks, arrowEdge: .bottom) {
+                    MocksPopover(store: mockStore) { route in
+                        isShowingMocks = false
+                        editor = route
+                    }
+                }
             }
         }
     }
@@ -108,7 +132,12 @@ private extension SessionView {
                 RequestInspector(
                     entry: entry,
                     canMock: mockStore.isEditable,
-                    mockResponse: {}
+                    mockResponse: {
+                        editor = APIMockEditorRoute(
+                            mode: APIMockEditorRoute.Mode.create,
+                            draft: APIMockDraft(response: entry)
+                        )
+                    }
                 )
             }
         } else {
@@ -116,6 +145,11 @@ private extension SessionView {
                 .foregroundColor(.secondary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+
+    var mocksTitle: String {
+        let count = mockStore.activeMocks.count
+        return count > 0 ? "Mocks (\(count))" : "Mocks"
     }
 
     var hostPicker: some View {

@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-package struct APIMockingView<Store: APIMockStoring>: View {
+struct APIMockingView<Store: APIMockStoring>: View {
 
     let title: String
     // Observed rather than owned: the app's store is a singleton, and Sentinel Companion's belongs to its device,
@@ -20,13 +20,7 @@ package struct APIMockingView<Store: APIMockStoring>: View {
     @State private var expandedGroups: Set<String> = []
     @State private var mockPendingDeletion: APIMock?
 
-    package init(title: String, store: Store, requestToasts: Binding<Bool>? = nil) {
-        self.title = title
-        self.store = store
-        self.requestToasts = requestToasts
-    }
-
-    package var body: some View {
+    var body: some View {
         List {
             Section(footer: Text(activeSummary)) {
                 Toggle("Enabled", isOn: masterSwitch)
@@ -106,6 +100,9 @@ package struct APIMockingView<Store: APIMockStoring>: View {
                 delete: store.delete,
                 dismiss: { editor = nil }
             )
+            #if os(macOS)
+            .frame(minWidth: 520, minHeight: 600)
+            #endif
         }
     }
 }
