@@ -92,3 +92,18 @@ struct ReadOnlyTextView: NSViewRepresentable {
 }
 
 #endif
+
+#if os(macOS)
+
+extension RemoteDevice.State {
+
+    var color: Color {
+        switch self {
+        case .connected: return .green
+        case .pairing: return .orange
+        case .disconnected: return .gray
+        }
+    }
+}
+
+#endif
