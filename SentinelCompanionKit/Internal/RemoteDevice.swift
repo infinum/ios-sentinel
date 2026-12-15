@@ -21,14 +21,11 @@ final class RemoteDevice: ObservableObject, Identifiable {
         case disconnected(String)
     }
 
-    /// The Mac keeps this many requests per device, dropping the oldest.
-    static let maximumNetworkEntryCount = 2000
-
     let id: String
     @Published private(set) var info: RemoteDeviceInfo
     @Published private(set) var state = State.disconnected("Not connected yet.")
-    /// The app's requests, oldest first.
-    @Published private(set) var networkEntries: [RemoteNetworkEntry] = []
+    /// What the app did, oldest first.
+    @Published private(set) var timeline = TimelineBuffer()
     /// Requests the device left out because the connection fell behind.
     @Published private(set) var droppedNetworkEntryCount = 0
     private(set) lazy var mockStore = RemoteAPIMockStore { [weak self] command in
@@ -98,9 +95,18 @@ extension RemoteDevice {
         }
     }
 
-    func clearNetworkEntries() {
-        networkEntries = []
+    func clearTimeline() {
+        timeline.clear()
         droppedNetworkEntryCount = 0
+    }
+
+    func setPaused(_ isPaused: Bool) {
+        timeline.setPaused(isPaused)
+    }
+
+    /// The requests in the timeline, oldest first.
+    var networkEntries: [RemoteNetworkEntry] {
+        timeline.items.compactMap(\.request)
     }
 }
 
@@ -108,17 +114,10 @@ extension RemoteDevice {
 
 private extension RemoteDevice {
 
-    /// A request the Mac already has is replaced in place: it started, and now it's complete. A device that
-    /// reconnects sends its kept requests again, so they're replaced too rather than listed twice.
+    /// A device that reconnects sends its kept requests again; the buffer replaces them rather than listing
+    /// them twice.
     func record(_ entry: RemoteNetworkEntry) {
-        if let index = networkEntries.lastIndex(where: { $0.id == entry.id }) {
-            networkEntries[index] = entry
-        } else {
-            networkEntries.append(entry)
-            if networkEntries.count > Self.maximumNetworkEntryCount {
-                networkEntries.removeFirst(networkEntries.count - Self.maximumNetworkEntryCount)
-            }
-        }
+        timeline.add(TimelineItem.request(entry))
     }
 }
 

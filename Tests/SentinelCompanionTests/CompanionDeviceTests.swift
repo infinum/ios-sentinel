@@ -40,11 +40,11 @@ struct CompanionDeviceTests {
         let first = entry()
         device.handle(.networkEntry(first))
 
-        for _ in 0..<RemoteDevice.maximumNetworkEntryCount {
+        for _ in 0..<TimelineBuffer.defaultMaximumCount {
             device.handle(.networkEntry(entry()))
         }
 
-        #expect(device.networkEntries.count == RemoteDevice.maximumNetworkEntryCount)
+        #expect(device.networkEntries.count == TimelineBuffer.defaultMaximumCount)
         #expect(!device.networkEntries.contains(first))
     }
 
@@ -57,7 +57,7 @@ struct CompanionDeviceTests {
 
         #expect(device.droppedNetworkEntryCount == 5)
 
-        device.clearNetworkEntries()
+        device.clearTimeline()
 
         #expect(device.networkEntries.isEmpty)
         #expect(device.droppedNetworkEntryCount == 0)

@@ -26,7 +26,7 @@ struct RemoteNetworkView: View {
                     .textFieldStyle(.roundedBorder)
                 Button("Clear") {
                     selectedID = nil
-                    device.clearNetworkEntries()
+                    device.clearTimeline()
                 }
                 .disabled(device.networkEntries.isEmpty)
             }
