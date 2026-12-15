@@ -76,13 +76,12 @@ struct PulseNetworkForwarderTests {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = try LoggerStore(storeURL: directory.appendingPathComponent("logs.pulse"), options: [.create])
-        let recorder = RemoteNetworkRecorder()
-        recorder.setRecording(true)
+        let feed = SentinelEventFeed()
         var forwardedCount = 0
-        recorder.startForwarding { _ in forwardedCount += 1 }
+        feed.setListener { _ in forwardedCount += 1 }
 
-        PulseNetworkForwarder.start(for: store, to: recorder)
-        PulseNetworkForwarder.start(for: store, to: recorder)
+        PulseNetworkForwarder.start(for: store, to: feed)
+        PulseNetworkForwarder.start(for: store, to: feed)
         store.events.send(completedEvent(requestHeaders: [:], responseBody: nil))
 
         #expect(forwardedCount == 1)

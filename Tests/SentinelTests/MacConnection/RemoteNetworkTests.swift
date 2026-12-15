@@ -66,6 +66,22 @@ struct RemoteNetworkTests {
 
     // MARK: - Recorder
 
+    @Test("While recording, the recorder keeps what the event feed sends, and stops listening when switched off")
+    func recordsFromFeed() {
+        let feed = SentinelEventFeed()
+        let recorder = RemoteNetworkRecorder(feed: feed)
+        let first = entry()
+
+        recorder.setRecording(true)
+        feed.send(SentinelEvent.networkEntry(first))
+
+        #expect(recorder.recordedEntries == [first])
+
+        recorder.setRecording(false)
+
+        #expect(!feed.isListening)
+    }
+
     @Test("Nothing is recorded while the Mac connection is off")
     func offRecordsNothing() {
         let recorder = RemoteNetworkRecorder()
