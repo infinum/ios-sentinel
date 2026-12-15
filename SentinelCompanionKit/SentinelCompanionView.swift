@@ -26,6 +26,7 @@ public struct SentinelCompanionView: View {
             if let device = openDevice {
                 SessionView(
                     device: device,
+                    mockStore: device.mockStore,
                     waitingDeviceCount: waitingDeviceCount,
                     switchDevice: { openDeviceID = nil }
                 )

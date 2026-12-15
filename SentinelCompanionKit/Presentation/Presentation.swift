@@ -53,6 +53,15 @@ extension RemoteNetworkEntry.Body {
         return "\(text)\n\n— Showing the first \(shown) of \(total). —"
     }
 
+    /// The body as sent, without formatting, with a note when it was cut off.
+    var rawText: String {
+        guard let text = readableText else { return displayText }
+        guard isTruncated else { return text }
+        let shown = ByteCountFormatter.string(fromByteCount: Int64(data.count), countStyle: .file)
+        let total = ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file)
+        return "\(text)\n\n— Showing the first \(shown) of \(total). —"
+    }
+
     /// The body as UTF-8 text. A cut-off body may end partway through a character, which is dropped.
     var readableText: String? {
         for trailingBytes in 0...3 where data.count >= trailingBytes {

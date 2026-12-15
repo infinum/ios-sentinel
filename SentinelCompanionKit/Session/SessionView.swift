@@ -15,6 +15,7 @@ import SwiftUI
 struct SessionView: View {
 
     @ObservedObject var device: RemoteDevice
+    @ObservedObject var mockStore: RemoteAPIMockStore
     let waitingDeviceCount: Int
     let switchDevice: () -> Void
 
@@ -101,9 +102,20 @@ private extension SessionView {
 
     @ViewBuilder
     var inspector: some View {
-        Text(device.timeline.items.isEmpty ? "Requests the app makes show up here." : "Select a request.")
-            .foregroundColor(.secondary)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        if let item = device.timeline.items.first(where: { $0.id == selectedID }) {
+            switch item {
+            case .request(let entry):
+                RequestInspector(
+                    entry: entry,
+                    canMock: mockStore.isEditable,
+                    mockResponse: {}
+                )
+            }
+        } else {
+            Text(device.timeline.items.isEmpty ? "Requests the app makes show up here." : "Select a request.")
+                .foregroundColor(.secondary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
     }
 
     var hostPicker: some View {
