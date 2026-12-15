@@ -24,12 +24,12 @@ public struct SentinelCompanionView: View {
     public var body: some View {
         Group {
             if let device = openDevice {
-                RemoteDeviceView(device: device)
-                    .toolbar {
-                        Button("Switch Device…") {
-                            openDeviceID = nil
-                        }
-                    }
+                SessionView(
+                    device: device,
+                    waitingDeviceCount: waitingDeviceCount,
+                    switchDevice: { openDeviceID = nil }
+                )
+                .id(device.id)
             } else {
                 ConnectView(server: server, open: open)
             }
@@ -37,8 +37,10 @@ public struct SentinelCompanionView: View {
         .onAppear {
             server.start()
         }
-        .onChange(of: server.devices.map(\.id)) { _ in
-            openFirstConnectedDeviceIfNeeded()
+        .onReceive(server.objectWillChange) { _ in
+            DispatchQueue.main.async {
+                openFirstConnectedDeviceIfNeeded()
+            }
         }
     }
 }
@@ -49,6 +51,14 @@ private extension SentinelCompanionView {
 
     var openDevice: RemoteDevice? {
         server.devices.first { $0.id == openDeviceID }
+    }
+
+    /// Devices other than the open one that are asking to pair.
+    var waitingDeviceCount: Int {
+        server.devices.filter { device in
+            guard device.id != openDeviceID, case .pairing = device.state else { return false }
+            return true
+        }.count
     }
 
     func open(_ device: RemoteDevice) {

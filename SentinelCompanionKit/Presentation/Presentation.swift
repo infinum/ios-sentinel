@@ -107,3 +107,43 @@ extension RemoteDevice.State {
 }
 
 #endif
+
+extension TimelineItem {
+
+    var statusText: String {
+        switch self {
+        case .request(let entry):
+            return entry.statusText
+        }
+    }
+
+    var statusColor: Color {
+        switch self {
+        case .request(let entry):
+            return entry.statusColor
+        }
+    }
+
+    /// The method of a request.
+    var kind: String {
+        switch self {
+        case .request(let entry):
+            return entry.method.uppercased()
+        }
+    }
+
+    /// The URL of a request.
+    var title: String {
+        switch self {
+        case .request(let entry):
+            return entry.url
+        }
+    }
+
+    var isMocked: Bool {
+        switch self {
+        case .request(let entry):
+            return entry.isMocked
+        }
+    }
+}

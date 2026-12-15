@@ -124,13 +124,17 @@ private extension RemoteDeviceServer {
         switch event {
         case .pairingCode(let code, let peer):
             device(for: peer)?.attach(connection, state: .pairing(code: code))
+            // The window reads the devices' states: who's waiting to pair, and which to open first.
+            objectWillChange.send()
         case .connected(let peer):
             device(for: peer)?.attach(connection, state: .connected)
+            objectWillChange.send()
         case .message(let message):
             devices.first { $0.isAttached(to: connection) }?.handle(message)
         case .closed(let reason):
             connections[ObjectIdentifier(connection)] = nil
             devices.first { $0.isAttached(to: connection) }?.detach(reason: reason)
+            objectWillChange.send()
         }
     }
 
