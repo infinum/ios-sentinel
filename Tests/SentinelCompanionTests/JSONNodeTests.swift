@@ -55,4 +55,20 @@ struct JSONNodeTests {
         #expect(JSONNode.parse(text) == nil)
         #expect(JSONNode.parse(cutOff) == nil)
     }
+
+    @Test("Keys that contain dots don't make two nodes share an id")
+    func dottedKeys() throws {
+        let body = RemoteNetworkEntry.Body(data: Data(#"{"a.b":1,"a":{"b":2}}"#.utf8))
+
+        let root = try #require(JSONNode.parse(body))
+
+        var ids: [String] = []
+        var pending = [root]
+        while let node = pending.popLast() {
+            ids.append(node.id)
+            pending.append(contentsOf: node.children ?? [])
+        }
+        #expect(ids.count == 4)
+        #expect(Set(ids).count == ids.count)
+    }
 }

@@ -62,4 +62,25 @@ struct MockDraftFromResponseTests {
 
         #expect(draft.body.isEmpty)
     }
+
+    @Test("A path with escapes is kept as it is, so the mock answers its own request")
+    func escapedPath() {
+        let entry = RemoteNetworkEntry.sample(url: "https://api.example.com/users/john%20doe")
+
+        let draft = APIMockDraft(response: entry)
+
+        #expect(draft.pattern == "/users/john%20doe")
+        #expect(draft.urlPattern.matches(entry.url))
+    }
+
+    @Test("A URL without a path is matched by the URL itself, without its query")
+    func rootURL() {
+        let entry = RemoteNetworkEntry.sample(url: "https://api.example.com?x=1")
+
+        let draft = APIMockDraft(response: entry)
+
+        #expect(draft.name == "GET api.example.com")
+        #expect(draft.pattern == "https://api.example.com")
+        #expect(draft.urlPattern.matches(entry.url))
+    }
 }

@@ -46,7 +46,7 @@ package struct APIMockDraft: Equatable {
     private(set) var isBodyText = true
     var networkError = APIMock.NetworkError.notConnectedToInternet
     var delay: TimeInterval = 0
-    // Not editable in the tool, but kept so editing a mock doesn't drop them.
+    // Not editable in the tool, but kept, so editing a mock or mocking a response doesn't drop them.
     package var headers: [String: String] = [:]
 
     /// A blank local mock.

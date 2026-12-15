@@ -95,7 +95,7 @@ package extension RemoteNetworkEntry {
     /// Whether the headers show that an API mock answered: the marker Pulse looks for on the request, or the
     /// mock's name on the response.
     static func isMocked(requestHeaders: [String: String], responseHeaders: [String: String]) -> Bool {
-        requestHeaders.keys.contains { $0.caseInsensitiveCompare(APIMockingURLProtocol.pulseMockedHeaderName) == .orderedSame }
-            || responseHeaders.keys.contains { $0.caseInsensitiveCompare(APIMockingURLProtocol.mockHeaderName) == .orderedSame }
+        requestHeaders.keys.contains { $0.caseInsensitiveCompare(APIMockHeader.pulseMocked) == .orderedSame }
+            || responseHeaders.keys.contains { $0.caseInsensitiveCompare(APIMockHeader.mockName) == .orderedSame }
     }
 }

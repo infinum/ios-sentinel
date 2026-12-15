@@ -23,7 +23,7 @@ struct JSONNode: Identifiable, Equatable {
     /// Larger bodies show as text: a tree of a few megabytes makes the outline crawl.
     static let maximumSize = 512 * 1024
 
-    /// The path from the root, such as `$.users.0.name`, so it's unique in the tree.
+    /// The positions from the root, such as `$.0.1`, so it's unique in the tree even when keys contain dots.
     let id: String
     /// The key in the parent object, or the index in the parent array; `nil` for the root.
     let key: String?
@@ -79,8 +79,8 @@ private extension JSONNode {
         switch object {
         case let dictionary as [String: Any]:
             // JSONSerialization doesn't keep the order of the keys, so they're sorted.
-            let children = dictionary.keys.sorted().map { key in
-                JSONNode(id: "\(id).\(key)", key: key, object: dictionary[key] as Any)
+            let children = dictionary.keys.sorted().enumerated().map { index, key in
+                JSONNode(id: "\(id).\(index)", key: key, object: dictionary[key] as Any)
             }
             return .object(children)
         case let array as [Any]:

@@ -8,30 +8,25 @@
 import Foundation
 
 /// Answers requests that match a switched-on mock, in place of the network.
-package final class APIMockingURLProtocol: URLProtocol {
-
-    /// Pulse marks a logged request as mocked when its current request carries this header.
-    static let pulseMockedHeaderName = "X-PulseRequestMocked"
-    /// Added to every mocked response, naming the mock that answered.
-    package static let mockHeaderName = "X-Sentinel-Mock"
+final class APIMockingURLProtocol: URLProtocol {
 
     // Only read and written on the thread that loads the request.
     private var isStopped = false
 
     // MARK: - URLProtocol
 
-    package override class func canInit(with request: URLRequest) -> Bool {
+    override class func canInit(with request: URLRequest) -> Bool {
         APIMockMatcher.shared.mock(for: request) != nil
     }
 
-    package override class func canonicalRequest(for request: URLRequest) -> URLRequest {
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest {
         var request = request
         // `setValue`, not `addValue`: a request can be canonicalized more than once.
-        request.setValue("true", forHTTPHeaderField: pulseMockedHeaderName)
+        request.setValue("true", forHTTPHeaderField: APIMockHeader.pulseMocked)
         return request
     }
 
-    package override func startLoading() {
+    override func startLoading() {
         // Looked up again, as the mock may have been switched off since `canInit`.
         let mock = APIMockMatcher.shared.mock(for: request)
         #if os(iOS)
@@ -54,7 +49,7 @@ package final class APIMockingURLProtocol: URLProtocol {
         }
     }
 
-    package override func stopLoading() {
+    override func stopLoading() {
         isStopped = true
     }
 }
@@ -122,7 +117,7 @@ private extension APIMockingURLProtocol {
     func responseHeaders(for mock: APIMock, overrides: [String: String]) -> [String: String] {
         var headers = [
             "Content-Type": "application/json",
-            Self.mockHeaderName: mock.id
+            APIMockHeader.mockName: mock.id
         ]
         // Header names are case-insensitive, so an override replaces a default spelled differently.
         for (name, value) in overrides {
