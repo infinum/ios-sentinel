@@ -45,7 +45,7 @@ A `package` type in `Sentinel`: a thread-safe sink that keeps nothing and starts
 
 ### Tests and docs
 
-- `Tests/SentinelTests/MacConnection/` splits into `SentinelRemoteTests` (protocol, crypto), `SentinelMacConnectionTests` (session, store, recorder) and `SentinelCompanionKitTests` (server and the timeline logic below). `PulseNetworkForwarderTests` tests against the event feed.
+- `Tests/SentinelTests/MacConnection/` moves to one new test target, `SentinelCompanionTests`, which imports all three new modules. One target, not one per module, because several suites drive both sides of a connection at once (`RemoteConnectionTests`, `RemoteMockSyncTests`). The timeline logic below is tested there too. `PulseNetworkForwarderTests` tests against the event feed.
 - The example app adds the `SentinelMacConnection` product; its integration and UI tests otherwise stay as they are.
 - README: the Mac connection gets its own setup section, like Pulse. DocC: the tool's documentation moves to a catalog in `SentinelMacConnection`. CLAUDE.md: the architecture section describes the new targets.
 
@@ -57,28 +57,28 @@ One `Window` scene (not a `WindowGroup`), in one of two states.
 
 Shown at launch and from "Switch device…".
 
-- Lists the devices it knows: one asking to pair shows its code with **Deny** and **Allow**; a paired one that's online has **Connect**; a paired one that's offline is dimmed.
+- Lists the devices that connected since launch. Devices connect to the Mac, never the other way round, so there's nothing to "connect" from here: one asking to pair shows its code with **Deny** and **Allow**; one that's connected has **Open**; one that dropped is dimmed and still has **Open**, which shows what it sent before.
 - Shows how to switch the connection on in the app, and the listening status, including today's warning when port 47653 is taken and the Simulator can't connect.
-- Moves to the session view when a device connects or a pairing is allowed.
+- Opens the first device that connects after launch on its own. **Allow** opens the device it allowed.
 
 ### Session view
 
 **Toolbar**, left to right:
 
-- **Device menu** (`● MyApp · iPhone 15 ▾`): app, version, bundle ID, system version; "Switch device…"; "Disconnect". When another device asks to connect during a session, the menu shows a badge; it's handled in the connect view.
+- **Device menu** (`● MyApp · iPhone 15 ▾`): app, version, bundle ID, system version; "Switch device…". No "Disconnect": the device reconnects on its own, so the connection is switched off on the device. When another device asks to connect during a session, the menu says how many are waiting; they're handled in the connect view.
 - **Pause**: the timeline stops changing; new entries wait and the list shows "↓ 3 new". Resuming adds them.
 - **Search**: free text over URL, method and status code.
 - **Quick filters**: *Errors* (status 400 and up, or a failed request), *Mocked*, *Host ▾* (hosts seen in this session). They combine with the search.
 - **Clear**.
 - **Mocks (2) ▾**: a popover with the main mocking switch and a checklist of mocks; a checkmark switches one on or off. "New mock…" and each row's edit button open the side panel. The badge counts the mocks that are on.
 
-**Timeline**: a `Table`, oldest first, that follows the newest entry unless the user scrolled up or paused. Columns: time, status (coloured; ⋯ while in flight), method, URL with a MOCK badge. Rows are a `TimelineItem` enum that has only `.request` in this plan; the logs plan adds `.log` and the All / Network / Logs scope control. The dropped-entries notice stays above the list.
+**Timeline**: a `Table`, oldest first, that follows the newest entry unless the timeline is paused or a row is selected. (SwiftUI's `Table` doesn't say when the user scrolled, so selection stands in for "I'm reading this".) Columns: time, status (coloured; ⋯ while in flight), method, URL with a MOCK badge. Rows are a `TimelineItem` enum that has only `.request` in this plan; the logs plan adds `.log` and the All / Network / Logs scope control. The dropped-entries notice stays above the list.
 
 **Inspector**, for the selected request:
 
 - Header: method, path, status, duration, MOCK badge.
 - **Request / Response / Timing** tabs; Request and Response have **Headers / Body / Raw**.
-- A body that parses as JSON shows as a tree that expands and collapses, otherwise as text; search inside the body; a note when the body was cut off at `RemoteNetworkEntry.maximumBodySize`.
+- **Body**: a body that parses as JSON (and is under 512 KB, whole) shows as a tree that expands and collapses, otherwise as formatted text. **Raw**: the text as sent, searchable with ⌘F through the text view's find bar. A note when the body was cut off at `RemoteNetworkEntry.maximumBodySize`.
 - **Copy as cURL** and **Mock this response**.
 
 **Mock side panel**: slides in on the right and narrows the timeline and inspector. It's `APIMockEditorView`, so the editor works the same as on the device. "Mock this response" fills in the method, URL, status, headers and body from the request. Saving sends `RemoteMockCommand.save`; deleting sends `.delete`.
