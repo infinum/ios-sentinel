@@ -8,9 +8,9 @@
 import Foundation
 
 /// The editor's copy of a mock: plain fields the form binds to, validated before it becomes a mock.
-struct APIMockDraft: Equatable {
+package struct APIMockDraft: Equatable {
 
-    enum ResponseKind: CaseIterable {
+    package enum ResponseKind: CaseIterable {
         case http
         case networkError
     }
@@ -32,25 +32,25 @@ struct APIMockDraft: Equatable {
     static let bodyPreviewLineCount = 5
 
     private(set) var id: String
-    var name = ""
+    package var name = ""
     var description = ""
     var group = ""
-    var method: APIMock.HTTPMethod?
-    var matchKind = APIMock.URLPattern.Kind.wildcard
-    var pattern = ""
-    var responseKind = ResponseKind.http
-    var statusCode = "200"
-    var body = ""
+    package var method: APIMock.HTTPMethod?
+    package var matchKind = APIMock.URLPattern.Kind.wildcard
+    package var pattern = ""
+    package var responseKind = ResponseKind.http
+    package var statusCode = "200"
+    package var body = ""
     /// `false` when the mock's body couldn't be read as UTF-8 text, such as an image or a missing file.
     /// It then can't be shown or edited, and a copy can't be saved, as it would answer with an empty body.
     private(set) var isBodyText = true
     var networkError = APIMock.NetworkError.notConnectedToInternet
     var delay: TimeInterval = 0
     // Not editable in the tool, but kept so editing a mock doesn't drop them.
-    var headers: [String: String] = [:]
+    package var headers: [String: String] = [:]
 
     /// A blank local mock.
-    init() {
+    package init() {
         id = "local.\(UUID().uuidString)"
     }
 

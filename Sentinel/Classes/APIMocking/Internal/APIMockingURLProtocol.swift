@@ -8,30 +8,30 @@
 import Foundation
 
 /// Answers requests that match a switched-on mock, in place of the network.
-final class APIMockingURLProtocol: URLProtocol {
+package final class APIMockingURLProtocol: URLProtocol {
 
     /// Pulse marks a logged request as mocked when its current request carries this header.
     static let pulseMockedHeaderName = "X-PulseRequestMocked"
     /// Added to every mocked response, naming the mock that answered.
-    static let mockHeaderName = "X-Sentinel-Mock"
+    package static let mockHeaderName = "X-Sentinel-Mock"
 
     // Only read and written on the thread that loads the request.
     private var isStopped = false
 
     // MARK: - URLProtocol
 
-    override class func canInit(with request: URLRequest) -> Bool {
+    package override class func canInit(with request: URLRequest) -> Bool {
         APIMockMatcher.shared.mock(for: request) != nil
     }
 
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest {
+    package override class func canonicalRequest(for request: URLRequest) -> URLRequest {
         var request = request
         // `setValue`, not `addValue`: a request can be canonicalized more than once.
         request.setValue("true", forHTTPHeaderField: pulseMockedHeaderName)
         return request
     }
 
-    override func startLoading() {
+    package override func startLoading() {
         // Looked up again, as the mock may have been switched off since `canInit`.
         let mock = APIMockMatcher.shared.mock(for: request)
         #if os(iOS)
@@ -54,7 +54,7 @@ final class APIMockingURLProtocol: URLProtocol {
         }
     }
 
-    override func stopLoading() {
+    package override func stopLoading() {
         isStopped = true
     }
 }
