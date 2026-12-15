@@ -107,11 +107,6 @@ extension RemoteDevice {
     func setPaused(_ isPaused: Bool) {
         timeline.setPaused(isPaused)
     }
-
-    /// The requests in the timeline, oldest first.
-    var networkEntries: [RemoteNetworkEntry] {
-        timeline.items.compactMap(\.request)
-    }
 }
 
 // MARK: - Network entries

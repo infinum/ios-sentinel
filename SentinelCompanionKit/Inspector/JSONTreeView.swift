@@ -15,7 +15,7 @@ struct JSONTreeView: View {
     let root: JSONNode
 
     var body: some View {
-        List(root.children ?? [root], children: \.children) { node in
+        List(topLevelNodes, children: \.children) { node in
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 if let key = node.key {
                     Text(key)
@@ -29,6 +29,12 @@ struct JSONTreeView: View {
             .textSelection(.enabled)
         }
         .listStyle(.inset)
+    }
+
+    /// The root itself for a scalar or an empty `{}` or `[]`, which would otherwise show an empty list.
+    private var topLevelNodes: [JSONNode] {
+        guard let children = root.children, !children.isEmpty else { return [root] }
+        return children
     }
 }
 

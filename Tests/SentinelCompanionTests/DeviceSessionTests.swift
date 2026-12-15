@@ -18,7 +18,7 @@ import Testing
 struct DeviceSessionTests {
 
     private let directory: TemporaryDirectory
-    private let recorder = RemoteNetworkRecorder()
+    private let recorder = RemoteNetworkRecorder(feed: SentinelEventFeed())
 
     init() throws {
         directory = try TemporaryDirectory()

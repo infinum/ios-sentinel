@@ -6,7 +6,7 @@ How you can set up Sentinel.
 
 ### SPM
 
-You can add Sentinel via SPM. All of the tools are part of the `Sentinel` product.
+You can add Sentinel via SPM. All of the tools are part of the `Sentinel` product, except `PulseTool`, which is in the `SentinelPulse` product, and `MacConnectionTool`, which is in the `SentinelMacConnection` product.
 
 ```
 https://github.com/infinum/ios-sentinel.git

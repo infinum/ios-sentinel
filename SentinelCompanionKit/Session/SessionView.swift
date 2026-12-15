@@ -37,6 +37,12 @@ struct SessionView: View {
                         followsNewest: !device.timeline.isPaused && !visibleItems.contains { $0.id == selectedID }
                     )
                     .frame(minWidth: 420)
+                    .overlay {
+                        if filter.isActive, visibleItems.isEmpty, !device.timeline.items.isEmpty {
+                            Text("No requests match the filters.")
+                                .foregroundColor(.secondary)
+                        }
+                    }
                     inspector
                         .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
                 }
@@ -86,6 +92,7 @@ struct SessionView: View {
                 hostPicker
                 Button {
                     selectedID = nil
+                    filter.host = nil
                     device.clearTimeline()
                 } label: {
                     Label("Clear", systemImage: "trash")

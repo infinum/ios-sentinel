@@ -31,7 +31,7 @@ struct CompanionDeviceTests {
         started.duration = 0.3
         device.handle(.networkEntry(started))
 
-        #expect(device.networkEntries == [started, other])
+        #expect(device.timeline.items.compactMap(\.request) == [started, other])
     }
 
     @Test("Only the latest requests are kept")
@@ -44,8 +44,8 @@ struct CompanionDeviceTests {
             device.handle(.networkEntry(entry()))
         }
 
-        #expect(device.networkEntries.count == TimelineBuffer.defaultMaximumCount)
-        #expect(!device.networkEntries.contains(first))
+        #expect(device.timeline.items.compactMap(\.request).count == TimelineBuffer.defaultMaximumCount)
+        #expect(!device.timeline.items.compactMap(\.request).contains(first))
     }
 
     @Test("Left-out requests add up, and clearing forgets them with the rest")
@@ -60,7 +60,7 @@ struct CompanionDeviceTests {
 
         device.clearTimeline()
 
-        #expect(device.networkEntries.isEmpty)
+        #expect(device.timeline.items.compactMap(\.request).isEmpty)
         #expect(device.droppedNetworkEntryCount == 0)
         #expect(device.hosts.isEmpty)
     }
@@ -115,7 +115,7 @@ struct CompanionDeviceTests {
         #expect(server.devices.count == 1)
         #expect(server.devices.first === device)
         #expect(device.state == .connected)
-        #expect(device.networkEntries.count == 1)
+        #expect(device.timeline.items.compactMap(\.request).count == 1)
         server.stop()
     }
 
