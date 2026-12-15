@@ -83,12 +83,4 @@ struct TimelineFilterTests {
 
         #expect(filter.matches(login))
         #expect(!filter.matches(users))
-    }
-
-    @Test("The hosts are listed once each, sorted")
-    func hosts() {
-        let hosts = TimelineFilter.hosts(in: [users, login, offline, inFlight])
-
-        #expect(hosts == ["api.example.com", "auth.example.com", "cdn.example.com"])
-    }
-}
+    }}

@@ -56,11 +56,13 @@ struct CompanionDeviceTests {
         device.handle(.droppedNetworkEntries(3))
 
         #expect(device.droppedNetworkEntryCount == 5)
+        #expect(device.hosts == ["example.com"])
 
         device.clearTimeline()
 
         #expect(device.networkEntries.isEmpty)
         #expect(device.droppedNetworkEntryCount == 0)
+        #expect(device.hosts.isEmpty)
     }
 
     @Test("Mocks can be changed only while the device is connected")
@@ -76,7 +78,7 @@ struct CompanionDeviceTests {
 
         device.detach(reason: .timedOut)
         #expect(!device.mockStore.isEditable)
-        #expect(device.state == .disconnected(RemoteConnection.CloseReason.timedOut.message))
+        #expect(device.state == .disconnected(RemoteConnection.CloseReason.timedOut.message, canReconnect: true))
     }
 
     @Test("The device's mocks and switches reach the Mac's copy")

@@ -29,12 +29,6 @@ struct TimelineFilter: Equatable {
             return matches(entry)
         }
     }
-
-    /// The hosts in the items, each once, sorted.
-    static func hosts(in items: [TimelineItem]) -> [String] {
-        let hosts = items.compactMap { $0.request.flatMap(Self.host(of:)) }
-        return Set(hosts).sorted()
-    }
 }
 
 // MARK: - Requests

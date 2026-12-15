@@ -25,7 +25,8 @@ struct MockSidePanel: View {
             isEditable: store.isEditable,
             save: store.save,
             delete: store.delete,
-            dismiss: close
+            dismiss: close,
+            usesDialogShortcuts: false
         )
         // A new route starts a new draft; without this the editor would keep the previous one's state.
         .id(route.id)

@@ -54,10 +54,25 @@ struct TimelineTable: View {
                     }
                 }
             }
-            .onChange(of: items.last?.id) { id in
-                guard followsNewest, let id else { return }
-                proxy.scrollTo(id, anchor: .bottom)
+            .onChange(of: items.last?.id) { _ in
+                scrollToNewest(with: proxy)
             }
+            .onChange(of: followsNewest) { _ in
+                scrollToNewest(with: proxy)
+            }
+        }
+    }
+}
+
+// MARK: - Helpers
+
+private extension TimelineTable {
+
+    func scrollToNewest(with proxy: ScrollViewProxy) {
+        guard followsNewest, let id = items.last?.id else { return }
+        // In the same update that adds the row, the table would stop at the row before it.
+        DispatchQueue.main.async {
+            proxy.scrollTo(id, anchor: .bottom)
         }
     }
 }

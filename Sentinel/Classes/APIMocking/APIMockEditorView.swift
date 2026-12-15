@@ -19,8 +19,8 @@ package struct APIMockEditorRoute: Identifiable {
     }
 
     package let id = UUID()
-    package let mode: Mode
-    package let draft: APIMockDraft
+    let mode: Mode
+    let draft: APIMockDraft
 
     package init(mode: Mode, draft: APIMockDraft) {
         self.mode = mode
@@ -43,6 +43,9 @@ package struct APIMockEditorView: View {
     let save: (APIMock) -> Void
     let delete: (APIMock) -> Void
     let dismiss: () -> Void
+    /// Return saves and Escape cancels. Off where the editor isn't a sheet, as the keys would reach it from
+    /// anywhere in the window.
+    let usesDialogShortcuts: Bool
 
     @FocusState private var focusedField: Field?
     @State private var mode: APIMockEditorRoute.Mode
@@ -56,12 +59,14 @@ package struct APIMockEditorView: View {
         isEditable: Bool,
         save: @escaping (APIMock) -> Void,
         delete: @escaping (APIMock) -> Void,
-        dismiss: @escaping () -> Void
+        dismiss: @escaping () -> Void,
+        usesDialogShortcuts: Bool = true
     ) {
         self.isEditable = isEditable
         self.save = save
         self.delete = delete
         self.dismiss = dismiss
+        self.usesDialogShortcuts = usesDialogShortcuts
         _mode = State(initialValue: route.mode)
         _draft = State(initialValue: route.draft)
     }
@@ -106,10 +111,10 @@ package struct APIMockEditorView: View {
             HStack {
                 Spacer()
                 Button(isReadOnly ? "Done" : "Cancel", action: dismiss)
-                    .keyboardShortcut(.cancelAction)
+                    .keyboardShortcut(usesDialogShortcuts ? KeyboardShortcut.cancelAction : nil)
                 if !isReadOnly {
                     saveButton
-                        .keyboardShortcut(.defaultAction)
+                        .keyboardShortcut(usesDialogShortcuts ? KeyboardShortcut.defaultAction : nil)
                 }
             }
             .padding(16)

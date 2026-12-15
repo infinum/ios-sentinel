@@ -25,14 +25,16 @@ struct SessionView: View {
     @State private var isShowingMocks = false
 
     var body: some View {
+        let visibleItems = filteredItems
         VStack(spacing: 0) {
             banners
             HStack(spacing: 0) {
                 HSplitView {
                     TimelineTable(
-                        items: filteredItems,
+                        items: visibleItems,
                         selection: $selectedID,
-                        followsNewest: !device.timeline.isPaused && selectedID == nil
+                        // A selection the filters hide isn't being read, so it doesn't hold the timeline still.
+                        followsNewest: !device.timeline.isPaused && !visibleItems.contains { $0.id == selectedID }
                     )
                     .frame(minWidth: 420)
                     inspector
@@ -48,8 +50,18 @@ struct SessionView: View {
             }
             .animation(.default, value: editor?.id)
         }
+        .onChange(of: selectedItem == nil) { isGone in
+            // The selected request was trimmed off or cleared.
+            if isGone, selectedID != nil {
+                selectedID = nil
+            }
+        }
         .navigationTitle(device.info.appName)
-        .searchable(text: $filter.searchText, placement: .toolbar, prompt: "URL, method or status")
+        .searchable(
+            text: $filter.searchText,
+            placement: .toolbar,
+            prompt: "URL, method or status"
+        )
         .toolbar {
             ToolbarItem(placement: .navigation) {
                 DeviceMenu(
@@ -60,7 +72,11 @@ struct SessionView: View {
             }
             ToolbarItemGroup(placement: .primaryAction) {
                 Toggle(isOn: pausedBinding) {
-                    Label("Pause", systemImage: "pause.fill")
+                    if device.timeline.isPaused {
+                        Label("Resume", systemImage: "play.fill")
+                    } else {
+                        Label("Pause", systemImage: "pause.fill")
+                    }
                 }
                 .help("Stop the timeline from moving while you read it.")
                 Toggle("Errors", isOn: $filter.showsErrorsOnly)
@@ -99,8 +115,8 @@ private extension SessionView {
     @ViewBuilder
     var banners: some View {
         switch device.state {
-        case .disconnected(let message):
-            banner("Disconnected: \(message) Waiting for it to come back.")
+        case .disconnected(let message, let canReconnect):
+            banner(canReconnect ? "\(message) Waiting for it to come back." : message)
         case .pairing(let code):
             banner("Waiting for \(device.info.deviceName) to confirm the code \(code.formattedPairingCode).")
         case .connected:
@@ -126,7 +142,7 @@ private extension SessionView {
 
     @ViewBuilder
     var inspector: some View {
-        if let item = device.timeline.items.first(where: { $0.id == selectedID }) {
+        if let item = selectedItem {
             switch item {
             case .request(let entry):
                 RequestInspector(
@@ -155,7 +171,7 @@ private extension SessionView {
     var hostPicker: some View {
         Picker("Host", selection: $filter.host) {
             Text("All Hosts").tag(String?.none)
-            ForEach(TimelineFilter.hosts(in: device.timeline.items), id: \.self) { host in
+            ForEach(device.hosts.sorted(), id: \.self) { host in
                 Text(host).tag(String?.some(host))
             }
         }
@@ -170,6 +186,11 @@ private extension SessionView {
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .background(Color.orange.opacity(0.15))
+    }
+
+    var selectedItem: TimelineItem? {
+        guard let selectedID else { return nil }
+        return device.timeline.items.first { $0.id == selectedID }
     }
 
     var filteredItems: [TimelineItem] {

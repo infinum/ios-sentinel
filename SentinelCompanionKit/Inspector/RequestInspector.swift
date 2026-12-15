@@ -20,7 +20,7 @@ struct RequestInspector: View {
         case timing
     }
 
-    private enum Part: Hashable {
+    fileprivate enum Part: Hashable {
         case headers
         case body
         case raw
@@ -116,20 +116,13 @@ private extension RequestInspector {
         .labelsHidden()
     }
 
-    @ViewBuilder
     func content(headers: [String: String], body: RemoteNetworkEntry.Body?) -> some View {
-        switch part {
-        case .headers:
-            ReadOnlyTextView(text: Self.text(of: headers))
-        case .body:
-            if let body, let root = JSONNode.parse(body) {
-                JSONTreeView(root: root)
-            } else {
-                ReadOnlyTextView(text: body?.displayText ?? "No body")
-            }
-        case .raw:
-            ReadOnlyTextView(text: body?.rawText ?? "No body")
-        }
+        MessageContent(
+            headers: headers,
+            messageBody: body,
+            part: part
+        )
+        .equatable()
     }
 
     var timing: some View {
@@ -147,13 +140,42 @@ private extension RequestInspector {
             .foregroundColor(.secondary)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
+}
 
-    static func text(of headers: [String: String]) -> String {
-        guard !headers.isEmpty else { return "No headers" }
-        return headers
-            .sorted { $0.key.localizedCaseInsensitiveCompare($1.key) == .orderedAscending }
-            .map { "\($0.key): \($0.value)" }
-            .joined(separator: "\n")
+// MARK: - Content
+
+private extension RequestInspector {
+
+    /// The headers or body of a request or response. Equatable, so the body is parsed again only when it
+    /// changes, not on every message the device sends while the request is selected.
+    struct MessageContent: View, Equatable {
+
+        let headers: [String: String]
+        let messageBody: RemoteNetworkEntry.Body?
+        let part: Part
+
+        var body: some View {
+            switch part {
+            case .headers:
+                ReadOnlyTextView(text: Self.text(of: headers))
+            case .body:
+                if let messageBody, let root = JSONNode.parse(messageBody) {
+                    JSONTreeView(root: root)
+                } else {
+                    ReadOnlyTextView(text: messageBody?.displayText ?? "No body")
+                }
+            case .raw:
+                ReadOnlyTextView(text: messageBody?.rawText ?? "No body")
+            }
+        }
+
+        static func text(of headers: [String: String]) -> String {
+            guard !headers.isEmpty else { return "No headers" }
+            return headers
+                .sorted { $0.key.localizedCaseInsensitiveCompare($1.key) == .orderedAscending }
+                .map { "\($0.key): \($0.value)" }
+                .joined(separator: "\n")
+        }
     }
 }
 

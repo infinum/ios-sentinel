@@ -18,16 +18,19 @@ final class RemoteDevice: ObservableObject, Identifiable {
         /// A new pairing, waiting for the user to compare the code with the one on the device.
         case pairing(code: String)
         case connected
-        case disconnected(String)
+        /// `canReconnect` is `false` when the device won't try again, as after the pairing was turned down.
+        case disconnected(String, canReconnect: Bool)
     }
 
     let id: String
     @Published private(set) var info: RemoteDeviceInfo
-    @Published private(set) var state = State.disconnected("Not connected yet.")
+    @Published private(set) var state = State.disconnected("Not connected yet.", canReconnect: true)
     /// What the app did, oldest first.
     @Published private(set) var timeline = TimelineBuffer()
     /// Requests the device left out because the connection fell behind.
     @Published private(set) var droppedNetworkEntryCount = 0
+    /// The hosts of the requests since the timeline was last cleared, lowercased, for the host filter.
+    @Published private(set) var hosts: Set<String> = []
     private(set) lazy var mockStore = RemoteAPIMockStore { [weak self] command in
         self?.connection?.send(RemoteMessage.mockCommand(command))
     }
@@ -68,7 +71,7 @@ extension RemoteDevice {
 
     func detach(reason: RemoteConnection.CloseReason) {
         connection = nil
-        state = .disconnected(reason.message)
+        state = .disconnected(reason.message, canReconnect: reason.allowsReconnect)
         mockStore.isEditable = false
     }
 
@@ -98,6 +101,7 @@ extension RemoteDevice {
     func clearTimeline() {
         timeline.clear()
         droppedNetworkEntryCount = 0
+        hosts = []
     }
 
     func setPaused(_ isPaused: Bool) {
@@ -118,6 +122,9 @@ private extension RemoteDevice {
     /// them twice.
     func record(_ entry: RemoteNetworkEntry) {
         timeline.add(TimelineItem.request(entry))
+        if let host = URLComponents(string: entry.url)?.host?.lowercased(), !hosts.contains(host) {
+            hosts.insert(host)
+        }
     }
 }
 

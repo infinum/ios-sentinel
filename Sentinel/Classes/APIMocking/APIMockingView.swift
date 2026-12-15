@@ -10,8 +10,8 @@ import SwiftUI
 struct APIMockingView<Store: APIMockStoring>: View {
 
     let title: String
-    // Observed rather than owned: the app's store is a singleton, and Sentinel Companion's belongs to its device,
-    // so either survives `SentinelListView` rebuilding this view.
+    // Observed rather than owned: the app's store is a singleton, so it survives `SentinelListView` rebuilding
+    // this view.
     @ObservedObject var store: Store
     /// The request toast switch, which only the device's own mocks have.
     var requestToasts: Binding<Bool>? = nil

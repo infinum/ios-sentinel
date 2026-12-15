@@ -46,7 +46,13 @@ private extension ConnectDeviceRow {
         switch device.state {
         case .pairing(let code):
             Text(code.formattedPairingCode)
-                .font(.system(size: 20, weight: .semibold, design: .monospaced))
+                .font(
+                    .system(
+                        size: 20,
+                        weight: .semibold,
+                        design: .monospaced
+                    )
+                )
                 .textSelection(.enabled)
                 .help("Allow it only if the device shows the same code.")
             Button("Deny", role: .cancel, action: device.rejectPairing)
@@ -54,7 +60,6 @@ private extension ConnectDeviceRow {
                 device.allowPairing()
                 open()
             }
-            .keyboardShortcut(.defaultAction)
         case .connected, .disconnected:
             Button("Open", action: open)
         }
