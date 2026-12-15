@@ -23,28 +23,33 @@ struct SessionView: View {
     @State private var selectedID: TimelineItem.ID?
     @State private var editor: APIMockEditorRoute?
     @State private var isShowingMocks = false
+    @State private var timelineFraction: CGFloat = 0.5
 
     var body: some View {
         let visibleItems = filteredItems
         VStack(spacing: 0) {
             banners
             HStack(spacing: 0) {
-                HSplitView {
+                ResizableSplit(
+                    fraction: $timelineFraction,
+                    minLeadingWidth: 320,
+                    minTrailingWidth: 280
+                ) {
                     TimelineTable(
                         items: visibleItems,
                         selection: $selectedID,
                         // A selection the filters hide isn't being read, so it doesn't hold the timeline still.
                         followsNewest: !device.timeline.isPaused && !visibleItems.contains { $0.id == selectedID }
                     )
-                    .frame(minWidth: 420)
                     .overlay {
                         if filter.isActive, visibleItems.isEmpty, !device.timeline.items.isEmpty {
                             Text("No requests match the filters.")
                                 .foregroundColor(.secondary)
                         }
                     }
+                    .padding(.bottom, 12)
+                } trailing: {
                     inspector
-                        .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
                 }
                 if let editor {
                     Divider()
