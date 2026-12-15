@@ -9,7 +9,7 @@ import Foundation
 
 /// What the API mocking screens need from the mocks they show: the app's own ``APIMockStore``, or Sentinel
 /// for Mac's copy of a device's mocks, which forwards every change to the device.
-protocol APIMockStoring: ObservableObject {
+package protocol APIMockStoring: ObservableObject {
 
     /// Mocks the app passed to the tool, in the order they were given.
     var appMocks: [APIMock] { get }

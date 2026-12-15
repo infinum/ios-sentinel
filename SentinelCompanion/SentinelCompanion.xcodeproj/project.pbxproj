@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		5E1A0000000000000000000C /* Sentinel in Frameworks */ = {isa = PBXBuildFile; productRef = 5E1A0000000000000000000E /* Sentinel */; };
+		5E1A0000000000000000000C /* SentinelCompanionKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5E1A0000000000000000000E /* SentinelCompanionKit */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -29,7 +29,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				5E1A0000000000000000000C /* Sentinel in Frameworks */,
+				5E1A0000000000000000000C /* SentinelCompanionKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -74,7 +74,7 @@
 			);
 			name = SentinelCompanion;
 			packageProductDependencies = (
-				5E1A0000000000000000000E /* Sentinel */,
+				5E1A0000000000000000000E /* SentinelCompanionKit */,
 			);
 			productName = SentinelCompanion;
 			productReference = 5E1A00000000000000000005 /* SentinelCompanion.app */;
@@ -264,9 +264,9 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		5E1A0000000000000000000E /* Sentinel */ = {
+		5E1A0000000000000000000E /* SentinelCompanionKit */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = Sentinel;
+			productName = SentinelCompanionKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

@@ -108,7 +108,7 @@ public struct APIMock: Identifiable, Equatable, Sendable {
         )
     }
 
-    init(
+    package init(
         id: String,
         name: String,
         description: String,

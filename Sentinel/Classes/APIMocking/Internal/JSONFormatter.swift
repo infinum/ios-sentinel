@@ -8,7 +8,7 @@
 import Foundation
 
 /// Checks and re-indents JSON typed or pasted into the mock editor.
-enum JSONFormatter {
+package enum JSONFormatter {
 
     static func isValid(_ text: String) -> Bool {
         (try? JSONSerialization.jsonObject(with: Data(text.utf8), options: [.fragmentsAllowed])) != nil
@@ -18,7 +18,7 @@ enum JSONFormatter {
     ///
     /// Works on the text rather than through `JSONSerialization`, which would reorder keys and rewrite
     /// numbers such as `1234.10`.
-    static func prettyPrinted(_ text: String) -> String? {
+    package static func prettyPrinted(_ text: String) -> String? {
         guard isValid(text) else { return nil }
 
         let characters = Array(text)

@@ -6,7 +6,7 @@
 //
 
 import SwiftUI
-@_spi(SentinelCompanion) import Sentinel
+import SentinelCompanionKit
 
 @main
 struct SentinelCompanionApp: App {

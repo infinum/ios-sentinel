@@ -11,7 +11,7 @@ import Foundation
 
 extension APIMock.URLPattern {
 
-    enum Kind: String, CaseIterable {
+    package enum Kind: String, CaseIterable {
         case wildcard
         case regex
 
@@ -23,21 +23,21 @@ extension APIMock.URLPattern {
         }
     }
 
-    init(kind: Kind, pattern: String) {
+    package init(kind: Kind, pattern: String) {
         switch kind {
         case .wildcard: self = APIMock.URLPattern.wildcard(pattern)
         case .regex: self = APIMock.URLPattern.regex(pattern)
         }
     }
 
-    var kind: Kind {
+    package var kind: Kind {
         switch self {
         case .wildcard: return .wildcard
         case .regex: return .regex
         }
     }
 
-    var pattern: String {
+    package var pattern: String {
         switch self {
         case .wildcard(let pattern), .regex(let pattern):
             return pattern.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -154,7 +154,7 @@ extension APIMock {
     }
 
     /// Why the mock can't answer as intended, or `nil` when it can.
-    var warning: String? {
+    package var warning: String? {
         if let error = url.validationError {
             return error
         }

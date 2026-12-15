@@ -11,9 +11,9 @@ import Foundation
 ///
 /// Tab bar buttons and the search field aren't listed: SwiftUI doesn't forward identifiers set on
 /// `tabItem` or `searchable`, so tests find those by their visible labels.
-enum AccessibilityIdentifier {
+package enum AccessibilityIdentifier {
 
-    static func row(_ title: String) -> String { "sentinel.row.\(title)" }
+    package static func row(_ title: String) -> String { "sentinel.row.\(title)" }
     static func toggle(_ title: String) -> String { "sentinel.toggle.\(title)" }
     static func apiMockingGroup(_ name: String) -> String { "sentinel.apiMocking.group.\(name)" }
 
@@ -34,6 +34,6 @@ enum AccessibilityIdentifier {
     static let apiMockingSaveButton = "sentinel.apiMocking.save"
     static let apiMockingRequestToastSwitch = "sentinel.apiMocking.requestToastSwitch"
     static let apiMockingToast = "sentinel.apiMocking.toast"
-    static let macConnectionSwitch = "sentinel.macConnection.switch"
-    static let macConnectionConfirmButton = "sentinel.macConnection.confirm"
+    package static let macConnectionSwitch = "sentinel.macConnection.switch"
+    package static let macConnectionConfirmButton = "sentinel.macConnection.confirm"
 }

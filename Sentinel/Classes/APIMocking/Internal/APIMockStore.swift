@@ -9,22 +9,22 @@ import Foundation
 
 /// Holds the mocks and which of them are switched on, saves them, and tells the matcher which mocks
 /// answer requests. Used from the main thread.
-final class APIMockStore: APIMockStoring {
+package final class APIMockStore: APIMockStoring {
 
-    static let shared = APIMockStore(
+    package static let shared = APIMockStore(
         persistence: APIMockPersistence(fileURL: APIMockPersistence.defaultFileURL),
         matcher: APIMockMatcher.shared
     )
 
     // MARK: - Internal properties
 
-    @Published private(set) var appMocks: [APIMock] = []
-    @Published private(set) var localMocks: [APIMock]
-    @Published private(set) var enabledIDs: Set<String>
-    @Published private(set) var isMockingEnabled: Bool
+    @Published package private(set) var appMocks: [APIMock] = []
+    @Published package private(set) var localMocks: [APIMock]
+    @Published package private(set) var enabledIDs: Set<String>
+    @Published package private(set) var isMockingEnabled: Bool
     /// The tester's choice of request toasts, which wins over the app's.
     @Published private(set) var requestToastOverride: Bool?
-    let isEditable = true
+    package let isEditable = true
 
     /// Whether a toast shows each time a mock answers a request.
     var showsRequestToasts: Bool {
@@ -77,11 +77,11 @@ extension APIMockStore {
 
 extension APIMockStore {
 
-    func mock(withID id: String) -> APIMock? {
+    package func mock(withID id: String) -> APIMock? {
         allMocks.first { $0.id == id }
     }
 
-    func warning(for mock: APIMock) -> String? {
+    package func warning(for mock: APIMock) -> String? {
         mock.warning
     }
 }
@@ -105,7 +105,7 @@ extension APIMockStore {
 
 extension APIMockStore {
 
-    func setEnabled(_ isEnabled: Bool, for mock: APIMock) {
+    package func setEnabled(_ isEnabled: Bool, for mock: APIMock) {
         if isEnabled {
             switchOffMocks(sharingEndpointWith: mock)
             enabledIDs.insert(mock.id)
@@ -115,7 +115,7 @@ extension APIMockStore {
         didChange()
     }
 
-    func setMockingEnabled(_ isEnabled: Bool) {
+    package func setMockingEnabled(_ isEnabled: Bool) {
         isMockingEnabled = isEnabled
         didChange()
     }
@@ -129,7 +129,7 @@ extension APIMockStore {
         localMocks.contains { $0.id == mock.id }
     }
 
-    func save(_ mock: APIMock) {
+    package func save(_ mock: APIMock) {
         if let index = localMocks.firstIndex(where: { $0.id == mock.id }) {
             localMocks[index] = mock
         } else {
@@ -142,7 +142,7 @@ extension APIMockStore {
         didChange()
     }
 
-    func delete(_ mock: APIMock) {
+    package func delete(_ mock: APIMock) {
         localMocks.removeAll { $0.id == mock.id }
         enabledIDs.remove(mock.id)
         didChange()

@@ -9,6 +9,7 @@
 import UIKit
 import Sentinel
 import SentinelPulse
+import SentinelMacConnection
 import Pulse
 
 class AppDelegate: UIResponder, UIApplicationDelegate {

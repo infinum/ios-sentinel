@@ -17,6 +17,15 @@ let package = Package(
         .library(
             name: "SentinelPulse",
             targets: ["SentinelPulse"]
+        ),
+        .library(
+            name: "SentinelMacConnection",
+            targets: ["SentinelMacConnection"]
+        ),
+        // Only the Sentinel Companion app links it.
+        .library(
+            name: "SentinelCompanionKit",
+            targets: ["SentinelCompanionKit"]
         )
     ],
     dependencies: [
@@ -42,6 +51,22 @@ let package = Package(
             ],
             path: "SentinelPulse"
         ),
+        // What the device and the Mac both speak. Not a product: it reaches apps through the two below.
+        .target(
+            name: "SentinelRemote",
+            dependencies: ["Sentinel"],
+            path: "SentinelRemote"
+        ),
+        .target(
+            name: "SentinelMacConnection",
+            dependencies: ["Sentinel", "SentinelRemote"],
+            path: "SentinelMacConnection"
+        ),
+        .target(
+            name: "SentinelCompanionKit",
+            dependencies: ["Sentinel", "SentinelRemote"],
+            path: "SentinelCompanionKit"
+        ),
         .testTarget(
             name: "SentinelTests",
             dependencies: ["Sentinel"],
@@ -51,6 +76,12 @@ let package = Package(
             name: "SentinelPulseTests",
             dependencies: ["SentinelPulse"],
             path: "Tests/SentinelPulseTests"
+        ),
+        // One target for both sides, as several suites run a device and a Mac against each other.
+        .testTarget(
+            name: "SentinelCompanionTests",
+            dependencies: ["SentinelRemote", "SentinelMacConnection", "SentinelCompanionKit"],
+            path: "Tests/SentinelCompanionTests"
         )
     ]
 )

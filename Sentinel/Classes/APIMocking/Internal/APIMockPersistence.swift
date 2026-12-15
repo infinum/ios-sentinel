@@ -11,7 +11,7 @@ import Foundation
 ///
 /// The state lives in a file rather than in user defaults, because `ClearAppDataTool` wipes every
 /// user defaults domain, and testers expect their mocks to survive a reset of the app.
-struct APIMockPersistence {
+package struct APIMockPersistence {
 
     struct State: Equatable {
         var isMockingEnabled = true
@@ -26,7 +26,7 @@ struct APIMockPersistence {
     /// `Library/Sentinel/APIMocking.json` on iOS, a folder `ClearAppDataTool` skips when it clears
     /// Library. On macOS, where apps outside the sandbox share `~/Library`, it's under the app's own
     /// Application Support folder.
-    static var defaultFileURL: URL {
+    package static var defaultFileURL: URL {
         let fileManager = FileManager.default
         #if os(macOS)
         let base = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
