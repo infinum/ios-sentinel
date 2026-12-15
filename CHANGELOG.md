@@ -2,6 +2,12 @@
 
 All notable changes to Sentinel are listed here. The version is the git tag; see [GitHub releases](https://github.com/infinum/ios-sentinel/releases) for every release.
 
+## [Unreleased]
+
+### Added
+
+- `MacConnectionTool` (iOS), in the new `SentinelMacConnection` product, connects the app to Sentinel Companion, a Mac app in this repository that shows the app's requests live as a timeline and controls its API mocks. Apps that don't add the product don't build any of it.
+
 ## [3.0.0]
 
 ### Breaking changes

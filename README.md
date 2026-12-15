@@ -471,6 +471,8 @@ The tool is available on iOS. `SentinelPulse` works with Pulse 4 and 5, but newe
 
 *MacConnectionTool* connects the app to *Sentinel Companion*, a Mac app that shows the app's network requests live and controls its API mocks. Sentinel Companion lives in `SentinelCompanion/` in this repository; open `SentinelCompanion/SentinelCompanion.xcodeproj` and run it.
 
+The tool is in its own product, so apps that don't use Sentinel Companion don't build it. Add `SentinelMacConnection` to the app's target next to `Sentinel`, and `import SentinelMacConnection` where Sentinel is configured.
+
 ```swift
 let configuration = Sentinel.Configuration(
     trigger: Triggers.shake,
@@ -486,10 +488,7 @@ Switch on *Connect to Mac* in the tool and pick a Mac from the list. Sentinel fi
 
 The first connection to a Mac pairs the two. Both show the same six-digit code: confirm it on the device, then allow the connection on the Mac. Later connections are made without asking, and the app reconnects to the last Mac on its own while the connection is switched on, including after it comes back from the background. Everything sent between the two is encrypted with keys only the paired device and Mac hold. The device keeps its pairings in `Library/Sentinel`, so *ClearAppDataTool* doesn't undo them.
 
-Once connected, Sentinel Companion shows:
-
-- *Network*: the requests the app logs through [Pulse](https://github.com/kean/Pulse), as they happen, with their headers and bodies, and the ones an API mock answered marked. This needs *PulseTool* in the app; the Mac also gets the requests made shortly before it connected. Bodies over 1 MB are cut off.
-- *API Mocking*: the app's mocks, with the same screen as *APIMockingTool*. Every change made on the Mac, from the switches to creating and editing local mocks, is made on the device, and the screen is read-only while the device is disconnected.
+Sentinel Companion opens the first device that connects. Its window shows what the app does as a timeline, newest at the bottom, with the selected request's headers, body and timing beside it. The toolbar pauses the timeline, filters it to errors, mocked requests or one host, and searches it. *Mocks* lists the app's API mocks with a checkmark to switch each one; creating or editing a mock opens it beside the timeline, and *Mock This Response* starts one from a request. Every change is made on the device, and the mock controls are disabled while it's disconnected. Requests come from [Pulse](https://github.com/kean/Pulse), so the app needs *PulseTool*. Bodies over 1 MB are cut off.
 
 Finding Macs needs local network access, so the app's Info.plist needs a usage description and the Bonjour service Sentinel looks for:
 
