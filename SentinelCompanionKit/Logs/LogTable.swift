@@ -31,6 +31,8 @@ struct LogTable: View {
                     newestID: messages.last?.id,
                     isEnabled: followsNewest
                 )
+                // A new table variant starts at its first row, so a fresh scroller scrolls it on its first update.
+                .id(sharing != nil)
             )
     }
 }
