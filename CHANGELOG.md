@@ -8,6 +8,7 @@ All notable changes to Sentinel are listed here. The version is the git tag; see
 
 - `MacConnectionTool` (iOS), in the new `SentinelMacConnection` product, connects the app to Sentinel Companion, a Mac app in this repository that shows the app's requests live as a timeline and controls its API mocks. Apps that don't add the product don't build any of it.
 - Sentinel Companion shows the messages the app stores in Pulse live in a Logs view next to the requests, with a level filter, search, and each message's metadata and where it was logged.
+- Sentinel Companion runs an MCP server on localhost, through which AI agents such as Claude Code read the open device's requests and log messages and manage its API mocks. It's off until sharing is switched on in the toolbar's Agent menu, and every request needs a token. Sharing covers everything or only marked requests and messages, and secrets are masked by header name and key before they leave the Mac. Sentinel Companion now needs macOS 15; the package's platforms don't change.
 
 ## [3.0.0]
 

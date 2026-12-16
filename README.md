@@ -492,6 +492,44 @@ Sentinel Companion opens the first device that connects. Its *Network* view show
 
 *Network* and *Logs* in the toolbar, also on ⌘1 and ⌘2, switch between the timeline and the app's log messages. *Logs* lists the messages the app stores in Pulse, for example with `LoggerStore.shared.storeMessage(label:level:message:)`, as they're stored, with the time, level and label of each. The selected message shows its whole text, its metadata and the file, line and function it was logged from. The toolbar filters the messages by level and searches their text and label. *Pause* holds both views still, and *Clear* empties the one shown. Messages written with `print`, `NSLog` or Apple's `Logger` don't show up. Messages over 64 KB are cut off.
 
+Sentinel Companion can also share what it shows with an AI agent such as Claude Code, through an [MCP](https://modelcontextprotocol.io) server on the Mac. The *Agent* menu in the toolbar chooses what the agent sees:
+
+- *Off*, the default. The server isn't running.
+- *All Requests and Messages*: every captured request and log message of the open device.
+- *Selected Requests and Messages*: only the ones you mark. Both views get a *Share* column, and their context menus get *Share with Agent*, *Stop Sharing* and *Share All Visible*, which marks every row the filters show. Marks belong to the open device and go when another device is opened.
+
+In both *All* and *Selected*, the agent also sees and manages the device's API mocks. It can create, change, switch and delete mocks made on the device, and switch mocking on or off as a whole. Mocks defined in the app's code can only be switched on or off; the agent can't change or delete them.
+
+The server listens on `127.0.0.1` only, on port 47654, or the next free one up to 47663. If all ten are in use, it doesn't start and sharing goes back to *Off*. Every request needs a token, which is kept in the Keychain. *Settings › Agent Access* shows the server's address and the token, and, while the server runs, the command that adds it to Claude Code:
+
+```sh
+claude mcp add --transport http sentinel http://127.0.0.1:47654/mcp --header "Authorization: Bearer <token>"
+```
+
+*Regenerate* makes a new token and ends every agent's session at once; add the server again with the new command.
+
+The agent gets these tools:
+
+| Tool | What it does |
+|---|---|
+| `get_device` | The open app and device: names, versions, whether it's connected, how many requests and messages were captured and shared, whether the view is paused and mocking is on |
+| `list_requests` | Requests, newest first, without headers or bodies; filtered by method, host, path, status, errors, mocked requests or text |
+| `get_request` | One request's headers, timing, body sizes, error and a `curl` command without the body |
+| `get_request_body` | The request's or the response's body as text, up to 16 KB unless the agent asks for more (at most 1 MB) |
+| `list_log_messages` | Log messages, newest first, with the first 300 characters of each; filtered by minimum level, label or text |
+| `get_log_message` | One message's whole text, metadata, and the file, line and function it was logged from |
+| `list_mocks`, `get_mock` | The app's mocks, and one mock with its response headers and body |
+| `create_mock` | A new mock on the device |
+| `create_mock_from_request` | A mock that answers like a shared request was answered |
+| `update_mock` | Changes a mock made on the device |
+| `set_mock_enabled` | Switches one mock on or off |
+| `set_mocking_enabled` | Switches API mocking on or off |
+| `delete_mock` | Deletes a mock made on the device |
+
+Lists come first, and a body is sent only when the agent asks for one. Before anything reaches the agent, secrets are replaced with `•••• (redacted, N characters)`. Masking goes by name, from two lists edited in the same settings pane: header names (by default `Authorization`, `Cookie`, `X-API-Key` and a few more) and keys (such as `password`, `token`, `api_key` and `client_secret`). It covers headers, URL query items and the password in a URL, JSON and form bodies, log metadata, and values after a listed name in text, such as `token=…`, `password: …` or `<pin>…</pin>`. `Authorization` keeps its scheme, as in `Bearer •••• (redacted, 412 characters)`. Names ignore case, spaces, `_` and `-`, and a name of 5 or more characters also matches names ending with it, so `token` covers `sessionToken`. A secret with no listed name next to it, such as a bare token in a sentence or a field with another name, isn't caught. For a session with sensitive data, use *Selected* and share only what the agent needs.
+
+Sentinel Companion needs macOS 15, and building it needs Xcode 26.2 or later. The package itself still supports iOS 15 and macOS 13.
+
 Finding Macs needs local network access, so the app's Info.plist needs a usage description and the Bonjour service Sentinel looks for:
 
 ```xml
