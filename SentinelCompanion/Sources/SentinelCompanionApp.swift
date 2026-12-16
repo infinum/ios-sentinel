@@ -36,8 +36,18 @@ struct SentinelCompanionApp: App {
 @MainActor
 private final class AppDelegate: NSObject, NSApplicationDelegate {
 
-    /// What AI agents may see, shared by the window and the settings.
+    /// What AI agents may see, shared by the window, the settings and the server.
     let agentSettings = AgentAccessSettings()
+    private lazy var agentServer = AgentServer(
+        settings: agentSettings,
+        access: CompanionAgentAccess(settings: agentSettings)
+    )
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // While the app hosts the unit tests, they run servers of their own.
+        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
+        agentServer.followSettings()
+    }
 
     /// Devices stay connected with the window closed; the Dock icon or the Window menu opens it again.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
