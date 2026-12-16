@@ -58,7 +58,7 @@ Only `storeMessage` sends `messageStored`; Pulse's network logging sends its own
 
 - `TimelineBuffer` becomes a generic `LiveBuffer<Item: Identifiable>`: the pause queue, replacing an item in place, and the cap. The timeline is a `LiveBuffer<TimelineItem>` capped at 2,000, as now.
 - `RemoteDevice` gets `@Published private(set) var logs: LiveBuffer<RemoteLogMessage>`, capped at 5,000, as logs come faster than requests.
-- `setPaused` pauses both buffers. `clearTimeline()` empties requests and hosts as now; a new `clearLogs()` empties only the logs.
+- `setPaused` pauses both buffers. `clearTimeline()` empties requests and hosts as now; a new `clearLogs()` empties the logs and, like `clearTimeline()`, resets the shared "left out" count (`droppedEventCount`).
 - `TimelineItem` keeps only `.request`: logs don't share the timeline, so the UI plan's `.log` case and All / Network / Logs scope are dropped.
 
 ### Switching views

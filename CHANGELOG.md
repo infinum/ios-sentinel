@@ -7,6 +7,7 @@ All notable changes to Sentinel are listed here. The version is the git tag; see
 ### Added
 
 - `MacConnectionTool` (iOS), in the new `SentinelMacConnection` product, connects the app to Sentinel Companion, a Mac app in this repository that shows the app's requests live as a timeline and controls its API mocks. Apps that don't add the product don't build any of it.
+- Sentinel Companion shows the messages the app stores in Pulse live in a Logs view next to the requests, with a level filter, search, and each message's metadata and where it was logged.
 
 ## [3.0.0]
 
