@@ -72,20 +72,53 @@ enum AgentHTTPRequestParser {
     private static let singleHeaders = ["Host", "Authorization", "Mcp-Session-Id"]
 
     static func parse(_ data: Data) -> Result {
+        switch readHead(data) {
+        case .incomplete:
+            return Result.incomplete
+        case .failure(let response):
+            return Result.failure(response)
+        case .head(let request, let bodyStart, let length):
+            guard data.endIndex - bodyStart >= length else { return Result.incomplete }
+            return Result.request(
+                AgentHTTPRequest(
+                    method: request.method,
+                    path: request.path,
+                    headers: request.headers,
+                    body: Data(data[bodyStart..<(bodyStart + length)])
+                )
+            )
+        }
+    }
+
+    /// The request with an empty body once its head has arrived and reads, before the body has; `nil` until
+    /// then or when it doesn't read. The server checks the path and the token on it, so a client without the
+    /// token can't make it hold a body.
+    static func head(in data: Data) -> AgentHTTPRequest? {
+        guard case .head(let request, _, _) = readHead(data) else { return nil }
+        return request
+    }
+
+    private enum Head {
+        case incomplete
+        case failure(HTTPResponse)
+        case head(AgentHTTPRequest, bodyStart: Int, length: Int)
+    }
+
+    private static func readHead(_ data: Data) -> Head {
         let headRange = data.range(of: headEnd)
         // A head ended by bare LFs would otherwise wait for a CRLF terminator that never comes.
         let headSearch = data.startIndex..<(headRange?.lowerBound ?? data.endIndex)
         if data.range(of: bareHeadEnd, in: headSearch) != nil {
-            return failure(400, "Lines must end with CRLF.")
+            return fail(400, "Lines must end with CRLF.")
         }
         guard let headRange else {
             return data.count >= maximumHeadBytes + headEnd.count
-                ? failure(431, "The request's headers are too large.")
-                : Result.incomplete
+                ? fail(431, "The request's headers are too large.")
+                : Head.incomplete
         }
         let headLength = headRange.lowerBound - data.startIndex
         guard headLength <= maximumHeadBytes else {
-            return failure(431, "The request's headers are too large.")
+            return fail(431, "The request's headers are too large.")
         }
         // A byte that isn't UTF-8 becomes U+FFFD rather than failing the request.
         let head = String(decoding: data[data.startIndex..<headRange.lowerBound], as: UTF8.self)
@@ -97,17 +130,17 @@ enum AgentHTTPRequestParser {
             requestLine[1].hasPrefix("/"),
             requestLine[2] == "HTTP/1.1" || requestLine[2] == "HTTP/1.0"
         else {
-            return failure(400, "Malformed request line.")
+            return fail(400, "Malformed request line.")
         }
         var headers: [AgentHTTPHeader] = []
         for line in lines {
             guard let colon = line.firstIndex(of: ":") else {
-                return failure(400, "Malformed header.")
+                return fail(400, "Malformed header.")
             }
             let name = line[..<colon]
             let value = line[line.index(after: colon)...].trimmingCharacters(in: CharacterSet(charactersIn: " \t"))
             guard AgentHTTP.isToken(name), AgentHTTP.isValidValue(value) else {
-                return failure(400, "Malformed header.")
+                return fail(400, "Malformed header.")
             }
             headers.append(AgentHTTPHeader(name: String(name), value: value))
         }
@@ -118,13 +151,13 @@ enum AgentHTTPRequestParser {
             body: Data()
         )
         if singleHeaders.contains(where: { request.values(forHeader: $0).count > 1 }) {
-            return failure(400, "A header that may appear once appears more than once.")
+            return fail(400, "A header that may appear once appears more than once.")
         }
         if requestLine[2] == "HTTP/1.1" && request.value(forHeader: "Host") == nil {
-            return failure(400, "Missing Host header.")
+            return fail(400, "Missing Host header.")
         }
         if request.value(forHeader: "Transfer-Encoding") != nil {
-            return failure(501, "Chunked requests aren't supported; send a Content-Length.")
+            return fail(501, "Chunked requests aren't supported; send a Content-Length.")
         }
         // Lengths that disagree make the end of the body ambiguous (RFC 9112 §6.3), so they're refused.
         let lengths = request.values(forHeader: "Content-Length")
@@ -136,27 +169,22 @@ enum AgentHTTPRequestParser {
                 text.utf8.allSatisfy({ $0 >= UInt8(ascii: "0") && $0 <= UInt8(ascii: "9") }),
                 let value = Int(text)
             else {
-                return failure(400, "Malformed Content-Length.")
+                return fail(400, "Malformed Content-Length.")
             }
             length = value
         }
         guard length <= maximumBodyBytes else {
-            return failure(413, "The request's body is larger than 4 MB.")
+            return fail(413, "The request's body is larger than 4 MB.")
         }
-        let bodyStart = headRange.upperBound
-        guard data.endIndex - bodyStart >= length else { return Result.incomplete }
-        return Result.request(
-            AgentHTTPRequest(
-                method: request.method,
-                path: request.path,
-                headers: headers,
-                body: Data(data[bodyStart..<(bodyStart + length)])
-            )
+        return Head.head(
+            request,
+            bodyStart: headRange.upperBound,
+            length: length
         )
     }
 
-    private static func failure(_ status: Int, _ message: String) -> Result {
-        Result.failure(AgentHTTP.plain(status, message))
+    private static func fail(_ status: Int, _ message: String) -> Head {
+        Head.failure(AgentHTTP.plain(status, message))
     }
 }
 
@@ -270,38 +298,70 @@ final class AgentServer {
         "Missing or wrong token. Copy it from Sentinel Companion's Agent Access settings.",
         headers: ["WWW-Authenticate": "Bearer"]
     )
+    /// The first port is tried this many times before the next one, as one the server has just left can stay
+    /// taken for a moment, and agents keep the URL they were given.
+    private static let firstPortAttempts = 3
+    private static let portRetryDelay = Duration.milliseconds(200)
 
     private let settings: AgentAccessSettings
     private let access: CompanionAgentAccess
     private let ports: [UInt16]
     private let readTimeout: Duration
     private let maximumConnections: Int
+    private let maximumSessions: Int
     private var listener: NWListener?
     private var boundPort: UInt16?
     private var portIndex = 0
-    private var sessions: [String: AgentSession] = [:]
+    private var portAttempt = 0
+    private var portRetry: Task<Void, Never>?
+    private var sessions: [String: SessionEntry] = [:]
+    /// Counts requests to sessions, so the least recently used one can be told apart.
+    private var useCount = 0
     private var connections: [ObjectIdentifier: AgentHTTPConnection] = [:]
     /// Changes whenever every session ends, so a session started across the change isn't kept.
     private var generation = 0
     private var subscriptions: Set<AnyCancellable> = []
 
+    private struct SessionEntry {
+        let session: AgentSession
+        var lastUsed: Int
+    }
+
     /// - Parameters:
     ///   - readTimeout: How long a connection has to send its whole request before it's closed.
     ///   - maximumConnections: Connections past this many are answered 503 and closed.
+    ///   - maximumSessions: Past this many sessions, the least recently used one ends.
     init(
         settings: AgentAccessSettings,
         access: CompanionAgentAccess,
         ports: [UInt16] = AgentServer.defaultPorts,
         readTimeout: Duration = .seconds(10),
-        maximumConnections: Int = 32
+        maximumConnections: Int = 32,
+        maximumSessions: Int = 16
     ) {
         self.settings = settings
         self.access = access
         self.ports = ports
         self.readTimeout = readTimeout
         self.maximumConnections = maximumConnections
+        self.maximumSessions = maximumSessions
     }
 
+    isolated deinit {
+        portRetry?.cancel()
+        listener?.cancel()
+        for connection in connections.values {
+            connection.close()
+        }
+        for entry in sessions.values {
+            let server = entry.session.server
+            Task {
+                await server.stop()
+            }
+        }
+    }
+
+    /// The open connections, for tests.
     var connectionCount: Int {
         connections.count
     }
@@ -331,6 +391,8 @@ final class AgentServer {
     }
 
     func stop() {
+        portRetry?.cancel()
+        portRetry = nil
         listener?.cancel()
         listener = nil
         boundPort = nil
@@ -346,8 +408,9 @@ private extension AgentServer {
     func apply(_ mode: AgentAccessSettings.SharingMode) {
         if mode == .off {
             stop()
-        } else if listener == nil {
+        } else if listener == nil, portRetry == nil {
             portIndex = 0
+            portAttempt = 1
             settings.serverStatus = .starting
             listen()
         }
@@ -356,6 +419,9 @@ private extension AgentServer {
     func listen() {
         let parameters = NWParameters.tcp
         parameters.acceptLocalOnly = true
+        // Lets the port be bound again while connections the server closed wait out TIME_WAIT, so a restart
+        // keeps the URL agents were given. A port another socket listens on still can't be taken.
+        parameters.allowLocalEndpointReuse = true
         parameters.requiredLocalEndpoint = NWEndpoint.hostPort(
             host: NWEndpoint.Host.ipv4(IPv4Address.loopback),
             port: NWEndpoint.Port(rawValue: ports[portIndex]) ?? NWEndpoint.Port.any
@@ -398,18 +464,32 @@ private extension AgentServer {
             changed.cancel()
             listener = nil
             if case .posix(let code) = error, code == .EADDRINUSE {
-                guard portIndex + 1 < ports.count else {
-                    fail("Ports \(ports[0]) to \(ports[ports.count - 1]) are in use.")
-                    return
-                }
-                portIndex += 1
-                listen()
+                listenOnNextPort()
             } else {
                 fail(error.localizedDescription)
             }
         default:
             break
         }
+    }
+
+    func listenOnNextPort() {
+        if portIndex == 0, portAttempt < Self.firstPortAttempts {
+            portAttempt += 1
+            portRetry = Task { [weak self] in
+                try? await Task.sleep(for: Self.portRetryDelay)
+                guard let self, !Task.isCancelled else { return }
+                self.portRetry = nil
+                self.listen()
+            }
+            return
+        }
+        guard portIndex + 1 < ports.count else {
+            fail("Ports \(ports[0]) to \(ports[ports.count - 1]) are in use.")
+            return
+        }
+        portIndex += 1
+        listen()
     }
 
     /// Switches sharing off, as nothing can reach the app, and says why.
@@ -427,9 +507,9 @@ private extension AgentServer {
         }
         let ended = Array(sessions.values)
         sessions = [:]
-        for session in ended {
+        for entry in ended {
             Task {
-                await session.server.stop()
+                await entry.session.server.stop()
             }
         }
     }
@@ -442,6 +522,9 @@ private extension AgentServer {
         let connection = AgentHTTPConnection(
             connection: nwConnection,
             readTimeout: readTimeout,
+            screen: { [weak self] head in
+                self?.screen(head)
+            },
             respond: { [weak self] request in
                 guard let self else { return AgentHTTP.plain(503, "The server has stopped.") }
                 return await self.respond(to: request)
@@ -454,7 +537,8 @@ private extension AgentServer {
         connection.start()
     }
 
-    /// Answers 503 without reading the request, and closes.
+    /// Answers 503 and closes, reading and dropping what the client sends for a second first, as closing with
+    /// bytes unread would reset the connection and could lose the answer.
     func refuse(_ connection: NWConnection) {
         let body = Data("Too many connections. Try again shortly.\n".utf8)
         let response = HTTPResponse(
@@ -467,10 +551,12 @@ private extension AgentServer {
             content: AgentHTTP.head(of: response, contentLength: body.count) + body,
             contentContext: NWConnection.ContentContext.finalMessage,
             isComplete: true,
-            completion: NWConnection.SendCompletion.contentProcessed { _ in
-                connection.cancel()
-            }
+            completion: NWConnection.SendCompletion.idempotent
         )
+        AgentHTTPConnection.drain(connection)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+            connection.cancel()
+        }
     }
 }
 
@@ -478,29 +564,41 @@ private extension AgentServer {
 
 extension AgentServer {
 
-    /// Checks the path and the token before anything reaches the SDK, then hands the request to its session.
-    func respond(to request: AgentHTTPRequest) async -> HTTPResponse {
+    /// Refuses a request for another path or without the token, or returns `nil` to let it through. It needs
+    /// only the head, so the connection checks it before the body arrives.
+    func screen(_ request: AgentHTTPRequest) -> HTTPResponse? {
         guard request.path == "/mcp" else {
             return AgentHTTP.plain(404, "Not found. The MCP endpoint is /mcp.")
         }
         guard AgentHTTP.isAuthorized(request.value(forHeader: "Authorization"), token: settings.token) else {
             return Self.unauthorized
         }
+        return nil
+    }
+
+    /// Checks the path and the token before anything reaches the SDK, then hands the request to its session.
+    func respond(to request: AgentHTTPRequest) async -> HTTPResponse {
+        if let refusal = screen(request) {
+            return refusal
+        }
         guard let boundPort else {
             return AgentHTTP.plain(503, "The server has stopped.")
         }
         if let id = request.value(forHeader: Self.sessionHeader) {
-            guard let session = sessions[id] else {
+            guard let session = sessions[id]?.session else {
                 return AgentHTTP.plain(404, "Unknown session. Start a new one.")
             }
+            useCount += 1
+            sessions[id]?.lastUsed = useCount
             let response = await session.transport.handleRequest(request.mcpRequest)
-            if request.method == "DELETE", (200..<300).contains(response.statusCode), sessions[id] != nil {
+            let isDelete = request.method.uppercased() == "DELETE"
+            if isDelete, (200..<300).contains(response.statusCode), sessions[id] != nil {
                 sessions[id] = nil
                 await session.server.stop()
             }
             return response
         }
-        guard request.method == "POST" else {
+        guard request.method.uppercased() == "POST" else {
             return AgentHTTP.plain(400, "A request without an Mcp-Session-Id header must initialise a session.")
         }
         let generation = generation
@@ -514,7 +612,7 @@ extension AgentServer {
         // The transport names the session only when the request was a valid initialize. One started while the
         // server stopped or the token changed is ended at once.
         if let id = Self.sessionID(in: response), generation == self.generation {
-            sessions[id] = session
+            keep(session, id: id)
         } else {
             await session.server.stop()
         }
@@ -524,6 +622,21 @@ extension AgentServer {
 
 private extension AgentServer {
 
+    /// Keeps a new session, ending the least recently used one past the limit; its client gets 404 and starts
+    /// again.
+    func keep(_ session: AgentSession, id: String) {
+        if sessions.count >= maximumSessions,
+           let oldest = sessions.min(by: { $0.value.lastUsed < $1.value.lastUsed }) {
+            sessions[oldest.key] = nil
+            let server = oldest.value.session.server
+            Task {
+                await server.stop()
+            }
+        }
+        useCount += 1
+        sessions[id] = SessionEntry(session: session, lastUsed: useCount)
+    }
+
     func makeSession(port: UInt16) async throws -> AgentSession {
         let server = Server(
             name: "Sentinel Companion",
@@ -531,7 +644,12 @@ private extension AgentServer {
             instructions: AgentTools.instructions
         )
         await AgentTools.register(on: server, access: access)
-        let transport = StatefulHTTPServerTransport(validators: Self.validators(port: port))
+        // Replay for `Last-Event-ID` is kept small: answers are short, and sessions add up.
+        let transport = StatefulHTTPServerTransport(
+            validators: Self.validators(port: port),
+            eventStoreCapacity: 100,
+            eventStoreByteCapacity: 1 << 20
+        )
         try await server.start(transport: transport)
         return AgentSession(server: server, transport: transport)
     }
@@ -566,9 +684,13 @@ final class AgentHTTPConnection {
 
     private let connection: NWConnection
     private let readTimeout: Duration
+    private let screen: @MainActor (AgentHTTPRequest) -> HTTPResponse?
     private let respond: @MainActor (AgentHTTPRequest) async -> HTTPResponse
     private let onClose: @MainActor (AgentHTTPConnection) -> Void
     private var buffer = Data()
+    private var isScreened = false
+    /// Whether the connection stays open after a refusal, for the client to close once it has the answer.
+    private var isDraining = false
     private var deadline: Task<Void, Never>?
     private var responding: Task<Void, Never>?
     private var isClosed = false
@@ -576,11 +698,13 @@ final class AgentHTTPConnection {
     init(
         connection: NWConnection,
         readTimeout: Duration,
+        screen: @escaping @MainActor (AgentHTTPRequest) -> HTTPResponse?,
         respond: @escaping @MainActor (AgentHTTPRequest) async -> HTTPResponse,
         onClose: @escaping @MainActor (AgentHTTPConnection) -> Void
     ) {
         self.connection = connection
         self.readTimeout = readTimeout
+        self.screen = screen
         self.respond = respond
         self.onClose = onClose
     }
@@ -615,6 +739,17 @@ final class AgentHTTPConnection {
         connection.cancel()
         onClose(self)
     }
+
+    /// Reads and drops what the client sends until it closes its end, then closes.
+    nonisolated static func drain(_ connection: NWConnection) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 64 * 1024) { _, _, isComplete, error in
+            if isComplete || error != nil {
+                connection.cancel()
+            } else {
+                drain(connection)
+            }
+        }
+    }
 }
 
 private extension AgentHTTPConnection {
@@ -640,6 +775,13 @@ private extension AgentHTTPConnection {
         if let data {
             buffer.append(data)
         }
+        if !isScreened, let head = AgentHTTPRequestParser.head(in: buffer) {
+            isScreened = true
+            if let refusal = screen(head) {
+                refuse(with: refusal, clientFinished: isComplete)
+                return
+            }
+        }
         switch AgentHTTPRequestParser.parse(buffer) {
         case .request(let request):
             deadline?.cancel()
@@ -654,11 +796,7 @@ private extension AgentHTTPConnection {
                 await self?.write(response)
             }
         case .failure(let response):
-            deadline?.cancel()
-            buffer = Data()
-            responding = Task { [weak self] in
-                await self?.write(response)
-            }
+            refuse(with: response, clientFinished: isComplete)
         case .incomplete:
             if isComplete {
                 close()
@@ -668,10 +806,24 @@ private extension AgentHTTPConnection {
         }
     }
 
-    /// Keeps a read pending while the response is written, only to notice the client leaving; a connection
-    /// carries one request, so anything more it sends is dropped.
+    /// Answers without reading the rest of the request. What the client still sends is read and dropped until
+    /// it closes or the read timeout passes, as closing with bytes unread would reset the connection and could
+    /// lose the answer.
+    func refuse(with response: HTTPResponse, clientFinished: Bool) {
+        buffer = Data()
+        if !clientFinished {
+            isDraining = true
+            watchForClose()
+        }
+        responding = Task { [weak self] in
+            await self?.write(response)
+        }
+    }
+
+    /// Keeps a read pending, only to notice the client leaving; a connection carries one request, so anything
+    /// more it sends is dropped.
     func watchForClose() {
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 4 * 1024) { [weak self] _, _, isComplete, error in
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 64 * 1024) { [weak self] _, _, isComplete, error in
             MainActor.assumeIsolated {
                 guard let self, !self.isClosed else { return }
                 if isComplete || error != nil {
@@ -717,7 +869,8 @@ private extension AgentHTTPConnection {
         }
     }
 
-    /// Closes the sending side after what was written, then the connection.
+    /// Closes the sending side after what was written, then the connection, unless it's draining: then the
+    /// client's close, or the read timeout, closes it.
     func finish() {
         guard !isClosed else { return }
         connection.send(
@@ -726,7 +879,8 @@ private extension AgentHTTPConnection {
             isComplete: true,
             completion: NWConnection.SendCompletion.contentProcessed { [weak self] _ in
                 MainActor.assumeIsolated {
-                    self?.close()
+                    guard let self, !self.isDraining else { return }
+                    self.close()
                 }
             }
         )

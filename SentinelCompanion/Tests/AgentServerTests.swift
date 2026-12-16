@@ -19,6 +19,7 @@ struct AgentServerTests {
     func followsMode() async throws {
         let (server, settings) = makeServer(mode: .off)
         server.followSettings()
+        defer { server.stop() }
 
         #expect(settings.serverStatus == .stopped)
         settings.mode = .all
@@ -35,14 +36,55 @@ struct AgentServerTests {
         let (first, firstSettings) = makeServer(mode: .all)
         first.followSettings()
         let taken = try await waitForPort(firstSettings)
-        defer { firstSettings.mode = .off }
+        defer { first.stop() }
 
         let (second, secondSettings) = makeServer(mode: .all, ports: [taken, 0])
         second.followSettings()
         let port = try await waitForPort(secondSettings)
-        defer { secondSettings.mode = .off }
+        defer { second.stop() }
 
         #expect(port != taken)
+    }
+
+    @Test("With every port in use, the server fails and sharing goes back to off")
+    func noFreePort() async throws {
+        let (first, firstSettings) = makeServer(mode: .all)
+        first.followSettings()
+        let taken = try await waitForPort(firstSettings)
+        defer { first.stop() }
+
+        let (second, secondSettings) = makeServer(mode: .all, ports: [taken])
+        second.followSettings()
+        defer { second.stop() }
+        try await waitUntil {
+            if case .failed = secondSettings.serverStatus {
+                return true
+            }
+            return false
+        }
+
+        #expect(secondSettings.mode == .off)
+        #expect(secondSettings.serverURL == nil)
+    }
+
+    @Test("A restart right after serving, or a quick off and on, keeps the port")
+    func keepsPort() async throws {
+        let (first, firstSettings) = makeServer(mode: .all)
+        first.followSettings()
+        let port = try await waitForPort(firstSettings)
+        first.stop()
+
+        let (server, settings) = makeServer(mode: .all, ports: [port, 0])
+        server.followSettings()
+        defer { server.stop() }
+        let restarted = try await waitForPort(settings)
+        _ = try await initialize(port: restarted, token: settings.token)
+        settings.mode = .off
+        settings.mode = .all
+        let reopened = try await waitForPort(settings)
+
+        #expect(restarted == port)
+        #expect(reopened == port)
     }
 
     @Test("Requests without the token, or outside /mcp, are refused")
@@ -50,7 +92,7 @@ struct AgentServerTests {
         let (server, settings) = makeServer(mode: .all)
         server.followSettings()
         let port = try await waitForPort(settings)
-        defer { settings.mode = .off }
+        defer { server.stop() }
 
         let (_, noToken) = try await post(port: port, token: nil, body: initializeBody)
         let (_, wrongToken) = try await post(port: port, token: "wrong", body: initializeBody)
@@ -83,7 +125,7 @@ struct AgentServerTests {
         let (server, settings) = makeServer(mode: .all)
         server.followSettings()
         let port = try await waitForPort(settings)
-        defer { settings.mode = .off }
+        defer { server.stop() }
 
         let missing = await exchange(port: port, rawRequest(port: port, authorization: nil))
         let malformed = await exchange(port: port, rawRequest(port: port, authorization: "Basic c2VjcmV0LWd1ZXNz"))
@@ -104,7 +146,7 @@ struct AgentServerTests {
         let (server, settings) = makeServer(mode: .all)
         server.followSettings()
         let port = try await waitForPort(settings)
-        defer { settings.mode = .off }
+        defer { server.stop() }
         let authorization = "Bearer \(settings.token)"
         let otherPort = port == 1 ? 2 : 1
 
@@ -152,7 +194,7 @@ struct AgentServerTests {
         let (server, settings) = makeServer(mode: .all)
         server.followSettings()
         let port = try await waitForPort(settings)
-        defer { settings.mode = .off }
+        defer { server.stop() }
         let preflight = [
             "Origin: http://localhost:\(port)",
             "Access-Control-Request-Method: POST",
@@ -191,7 +233,7 @@ struct AgentServerTests {
         let (server, settings) = makeServer(mode: .all)
         server.followSettings()
         let port = try await waitForPort(settings)
-        defer { settings.mode = .off }
+        defer { server.stop() }
 
         let session = try await initialize(port: port, token: settings.token)
         let (body, response) = try await post(
@@ -210,7 +252,7 @@ struct AgentServerTests {
         let (server, settings) = makeServer(mode: .all)
         server.followSettings()
         let port = try await waitForPort(settings)
-        defer { settings.mode = .off }
+        defer { server.stop() }
         let session = try await initialize(port: port, token: settings.token)
 
         let (_, deleted) = try await send(
@@ -243,7 +285,7 @@ struct AgentServerTests {
         let (server, settings) = makeServer(mode: .all)
         server.followSettings()
         let port = try await waitForPort(settings)
-        defer { settings.mode = .off }
+        defer { server.stop() }
         let session = try await initialize(port: port, token: settings.token)
 
         settings.regenerateToken()
@@ -263,7 +305,7 @@ struct AgentServerTests {
         let (server, settings) = makeServer(mode: .all)
         server.followSettings()
         let port = try await waitForPort(settings)
-        defer { settings.mode = .off }
+        defer { server.stop() }
         let session = try await initialize(port: port, token: settings.token)
         let streamRequest = rawRequest(
             port: port,
@@ -289,7 +331,7 @@ struct AgentServerTests {
         await first.finishSending()
         defer { first.cancel() }
         var reopened = ""
-        for _ in 0..<100 {
+        for _ in 0..<250 {
             let next = RawConnection(port: port)
             await next.send(streamRequest)
             reopened = await next.readHead()
@@ -312,7 +354,7 @@ struct AgentServerTests {
         let (server, settings) = makeServer(mode: .all, readTimeout: .milliseconds(300))
         server.followSettings()
         let port = try await waitForPort(settings)
-        defer { settings.mode = .off }
+        defer { server.stop() }
         let clock = ContinuousClock()
         let start = clock.now
 
@@ -331,15 +373,15 @@ struct AgentServerTests {
         let (server, settings) = makeServer(mode: .all, maximumConnections: 2)
         server.followSettings()
         let port = try await waitForPort(settings)
-        defer { settings.mode = .off }
+        defer { server.stop() }
 
         let idle = [RawConnection(port: port), RawConnection(port: port)]
         for connection in idle {
             await connection.send("POST /mcp HTTP/1.1\r\n")
         }
         try await waitUntil { server.connectionCount == 2 }
-        // It sends nothing, as the server answers before reading.
         let refusedConnection = RawConnection(port: port)
+        await refusedConnection.send(rawRequest(port: port, authorization: nil))
         let refused = await refusedConnection.readHead()
         refusedConnection.cancel()
         for connection in idle {
@@ -350,6 +392,82 @@ struct AgentServerTests {
 
         #expect(refused.hasPrefix("HTTP/1.1 503 "))
         #expect(accepted.hasPrefix("HTTP/1.1 401 "))
+    }
+
+    @Test("Past the session limit, the least recently used session ends")
+    func sessionLimit() async throws {
+        let (server, settings) = makeServer(mode: .all, maximumSessions: 2)
+        server.followSettings()
+        let port = try await waitForPort(settings)
+        defer { server.stop() }
+        let first = try await initialize(port: port, token: settings.token)
+        let second = try await initialize(port: port, token: settings.token)
+        let (_, firstUsed) = try await post(
+            port: port,
+            token: settings.token,
+            session: first,
+            body: #"{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}"#
+        )
+
+        let third = try await initialize(port: port, token: settings.token)
+        var statuses: [Int] = []
+        for session in [first, second, third] {
+            let (_, response) = try await post(
+                port: port,
+                token: settings.token,
+                session: session,
+                body: #"{"jsonrpc":"2.0","id":3,"method":"tools/list","params":{}}"#
+            )
+            statuses.append(response.statusCode)
+        }
+
+        #expect(firstUsed.statusCode == 200)
+        #expect(statuses == [200, 404, 200])
+    }
+
+    @Test("A request without the token, or for another path, is refused before its body arrives")
+    func refusedBeforeBody() async throws {
+        let (server, settings) = makeServer(mode: .all)
+        server.followSettings()
+        let port = try await waitForPort(settings)
+        defer { server.stop() }
+        let largeHead = { (path: String) in
+            "POST \(path) HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\nContent-Type: application/json\r\nContent-Length: 4000000\r\n\r\n{"
+        }
+
+        let anonymous = RawConnection(port: port)
+        await anonymous.send(largeHead("/mcp"))
+        let unauthorized = await anonymous.readHead()
+        anonymous.cancel()
+        let elsewhere = RawConnection(port: port)
+        await elsewhere.send(largeHead("/other"))
+        let notFound = await elsewhere.readHead()
+        elsewhere.cancel()
+
+        #expect(unauthorized.hasPrefix("HTTP/1.1 401 "))
+        #expect(notFound.hasPrefix("HTTP/1.1 404 "))
+    }
+
+    @Test("A refused request's answer arrives though its body wasn't read")
+    func answerSurvivesUnreadBody() async throws {
+        let (server, settings) = makeServer(mode: .all)
+        server.followSettings()
+        let port = try await waitForPort(settings)
+        defer { server.stop() }
+        let head = [
+            "POST /mcp HTTP/1.1",
+            "Host: 127.0.0.1:\(port)",
+            "Authorization: Bearer \(settings.token)",
+            "Content-Type: application/json",
+            "Content-Length: \(AgentHTTPRequestParser.maximumBodyBytes + 1)"
+        ].joined(separator: "\r\n") + "\r\n\r\n"
+
+        let connection = RawConnection(port: port)
+        await connection.send(head + String(repeating: "x", count: 256 * 1024))
+        let answer = await connection.readHead()
+        connection.cancel()
+
+        #expect(answer.hasPrefix("HTTP/1.1 413 "))
     }
 
     // MARK: - Helpers
@@ -365,7 +483,8 @@ struct AgentServerTests {
         mode: AgentAccessSettings.SharingMode,
         ports: [UInt16] = [0],
         readTimeout: Duration = .seconds(10),
-        maximumConnections: Int = 32
+        maximumConnections: Int = 32,
+        maximumSessions: Int = 16
     ) -> (AgentServer, AgentAccessSettings) {
         let settings = AgentAccessSettings.inMemory(mode: mode)
         let server = AgentServer(
@@ -373,7 +492,8 @@ struct AgentServerTests {
             access: CompanionAgentAccess.demo(settings: settings),
             ports: ports,
             readTimeout: readTimeout,
-            maximumConnections: maximumConnections
+            maximumConnections: maximumConnections,
+            maximumSessions: maximumSessions
         )
         return (server, settings)
     }
