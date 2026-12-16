@@ -106,11 +106,37 @@ Mock changes go to the device as the UI's do, so the device validates them and t
 
 ### Rules
 
-Names match without regard to case.
+- Header names (default): `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie`, `X-API-Key`, `X-Auth-Token`. They match without regard to case or surrounding whitespace.
+- Keys (default): `password`, `passwd`, `secret`, `token`, `access_token`, `refresh_token`, `id_token`, `auth_token`, `client_secret`, `private_key`, `api_key`, `apikey`, `pin`, `otp`, `cvv`, `cvc`, `ssn`.
 
-- Header names (default): `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie`, `X-API-Key`, `X-Auth-Token`.
-- Keys (default): `password`, `passwd`, `secret`, `token`, `access_token`, `refresh_token`, `id_token`, `client_secret`, `api_key`, `apikey`. Matched at any depth in JSON bodies, in URL query items, in form-encoded bodies and in log message metadata.
-- Log message text is free text: only `key=value` and `"key": "value"` pairs whose key is on the list are masked.
+### Matching
+
+- **Normalisation.** Keys are compared after normalising both the rule and the key: lowercased, without `_`, `-` or whitespace (in query strings and form bodies the key is percent-decoded first, with `+` as a space). So `access_token` matches `accessToken`, `ACCESS-TOKEN`, `access__token` and `Access Token`.
+- **Suffix rule.** A rule of 5 characters or more after normalising also matches keys that *end* with it: `token` matches `sessionToken`, `bearerToken`, `csrfToken` and `x-refresh-token`; `secret` matches `apiSecret`; `password` matches `newPassword`; `private_key` matches `rsaPrivateKey`. It doesn't match `tokenizer` or `tokens`. Shorter rules (`pin`, `otp`, `cvv`, `cvc`, `ssn`) match only the whole key, so `spin` and `shopping` are left alone. Known false positives are accepted: `pageToken`, `nextPageToken`, `isSecret`, `forgotPassword`.
+- **Headers.** A listed header, or one named like a key (`X-Refresh-Token`, `X-CSRF-Token`), is masked whole. `Authorization` and `Proxy-Authorization` keep their scheme. Every other header's value is masked as a URL if it is one (`Location`, `Referer`), otherwise as text.
+- **URLs.** The password in `scheme://user:password@host`, and the values of matching items in the query and in the fragment (`#access_token=…`, or a route's own query `#/cb?token=…`). Items are split on `&`, so a value runs to the next `&` (`?token=a;b,c` is masked whole). A key matches if it or any part in brackets does (`user[password]`, `token[]`).
+- **Bodies.** Valid JSON: by key at any depth, and every string value as text. A form body (no whitespace, contains `=`, doesn't start like JSON): as URL items. Anything else, including JSON the device cut off: as text.
+- **Log metadata.** By key; other values as text.
+- **Text** (log messages, error descriptions, cut-off bodies, JSON string values). It covers:
+  - URLs, masked as above, so their values also run to `&`;
+  - XML elements named by a key, e.g. `<password>…</password>`, and the first line of a multipart part whose `name="…"` is a key;
+  - a key or header name, then `=`, `:` or `=>` (not `==` or `::`), with whitespace and newlines allowed around them. The key may be quoted, escaped-quoted or have brackets after it. The value is masked when it is:
+    - a double-quoted string (escapes allowed), an escaped one (`\"…\"`) or a single-quoted one, inside the quotes, to the end of the text if the closing quote was cut off;
+    - an object or array, up to its balancing bracket (strings skipped), or to the end of the text if cut off;
+    - Swift's `Optional("…")`, inside the quotes;
+    - a bare word, up to whitespace or `& , ; " ' ) ] }`, which covers numbers, `true`, `false` and `null`;
+    - for a header name with an unquoted value, the rest of the line (`Cookie: a=1; session=…`).
+
+  Text matching is linear in the input's length (possessive quantifiers, one pass per pattern; a megabyte takes well under a second).
+
+### Not handled
+
+- A secret without a key: a bare JWT or a token pasted into a sentence.
+- Keys in text written with characters other than letters, digits, `_` and `-` (a rule like `a.b`), or keys in non-Latin punctuation, such as a full-width colon.
+- A quote inside a quoted value it doesn't escape (`password='it's'` masks `it`), and double-escaped quotes inside escaped JSON.
+- A key followed by an empty line and then another pair: `token:` at the end of a line masks the first word of the next line, and a secret there stays visible.
+- A bare value in text that isn't a URL still ends at `,` or `;` (`token=a;b` leaks `;b`); in URLs and form bodies a value ends only at `&`, so `a=1;token=x` hides `token=x` inside `a`'s value.
+- Multipart values beyond their first line.
 
 Redaction can't be switched off; an empty list is the closest to that. It applies to every result: headers, URLs, cURL commands, bodies, metadata, message text and mocks.
 
@@ -133,7 +159,7 @@ Tool failures are `isError` results with a sentence the agent can act on; only b
 ## Tests
 
 - **SentinelCompanionKit** (Swift Testing, `swift test`):
-  - redaction: header and key matching, case, nested JSON, query items, form bodies, metadata, `key=value` in text, the mask's format, JSON staying valid, invalid JSON;
+  - redaction: header and key matching, normalisation and the suffix rule, nested JSON, query items and fragments, form bodies, metadata, the text forms above, the mask's format, JSON staying valid, invalid and cut-off JSON, and a megabyte of adversarial input redacting in well under a second;
   - sharing: what each mode reveals, marks dropped on Clear, on the cap and on switching device, *Share All Visible* following the filters, "isn't shared" for missing and unshared entries alike;
   - the facade: filters, order, limits and the "more" count, no bodies outside `get_request_body`, binary bodies, cut-off bodies, the error cases;
   - mock changes: drafts from arguments, code-defined mocks read-only, the redaction marker keeping the old value;

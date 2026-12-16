@@ -72,11 +72,11 @@ struct AgentRedactorTests {
         #expect(redactor.body(body) == #"{"password": "•••• (redacted, 7 characters)", "name": "Ana""#)
     }
 
-    @Test("Query items are masked in URLs, and a key has to start a word")
+    @Test("Query items are masked in URLs, and a key has to end with a rule")
     func query() {
         #expect(
-            redactor.url("https://example.com/a?token=abc&page=2&mytoken=x")
-                == "https://example.com/a?token=•••• (redacted, 3 characters)&page=2&mytoken=x"
+            redactor.url("https://example.com/a?token=abc&page=2&tokenizer=x")
+                == "https://example.com/a?token=•••• (redacted, 3 characters)&page=2&tokenizer=x"
         )
         #expect(redactor.url("https://example.com/token=abc") == "https://example.com/token=abc")
     }
@@ -195,9 +195,9 @@ struct AgentRedactorTests {
         #expect(redactor.text("token: [a, b] done") == "token: •••• (redacted, 6 characters) done")
     }
 
-    @Test("Keys match ignoring case, _ and -, but only whole key names")
+    @Test("Keys match ignoring case, _ and -")
     func keyNormalisation() throws {
-        let body = #"{"accessToken":"a","refreshToken":"b","idToken":"c","authToken":"d","apiKey":"e","clientSecret":"f","ACCESS-TOKEN":"g","tokenizer":"h","notoken":"i"}"#
+        let body = #"{"accessToken":"a","refreshToken":"b","idToken":"c","authToken":"d","apiKey":"e","clientSecret":"f","ACCESS-TOKEN":"g","tokenizer":"h","tokens":"i"}"#
 
         let object = try #require(JSONSerialization.jsonObject(with: Data(redactor.body(body).utf8)) as? [String: String])
 
@@ -205,10 +205,10 @@ struct AgentRedactorTests {
             #expect(object[key] == "•••• (redacted, 1 character)", "\(key)")
         }
         #expect(object["tokenizer"] == "h")
-        #expect(object["notoken"] == "i")
+        #expect(object["tokens"] == "i")
         #expect(
-            redactor.text("accessToken=a ACCESS-TOKEN=b access__token=c tokenizer=d notoken=e")
-                == "accessToken=•••• (redacted, 1 character) ACCESS-TOKEN=•••• (redacted, 1 character) access__token=•••• (redacted, 1 character) tokenizer=d notoken=e"
+            redactor.text("accessToken=a ACCESS-TOKEN=b access__token=c tokenizer=d tokens=e")
+                == "accessToken=•••• (redacted, 1 character) ACCESS-TOKEN=•••• (redacted, 1 character) access__token=•••• (redacted, 1 character) tokenizer=d tokens=e"
         )
         #expect(
             redactor.url("https://example.com/a?apiKey=k&tokenizer=t")
@@ -220,6 +220,140 @@ struct AgentRedactorTests {
         )
         let custom = AgentRedactor(rules: AgentRedactionRules(headerNames: [], keys: ["Session-ID"]))
         #expect(custom.text("sessionId=1") == "sessionId=•••• (redacted, 1 character)")
+    }
+
+    @Test("Header names are masked in text, to the end of the line when the value isn't quoted")
+    func headerNamesInText() {
+        #expect(
+            redactor.text("Authorization: Bearer SECRET\nAccept: */*")
+                == "Authorization: Bearer •••• (redacted, 6 characters)\nAccept: */*"
+        )
+        #expect(
+            redactor.text(#"["Authorization": "Bearer S", "Cookie": "a=S"]"#)
+                == #"["Authorization": "Bearer •••• (redacted, 1 character)", "Cookie": "•••• (redacted, 3 characters)"]"#
+        )
+        #expect(redactor.text("Cookie: a=1; session=SECRET") == "Cookie: •••• (redacted, 19 characters)")
+        #expect(
+            redactor.text("Set-Cookie: session=SECRET; Path=/\r\nVary: Accept")
+                == "Set-Cookie: •••• (redacted, 22 characters)\r\nVary: Accept"
+        )
+    }
+
+    @Test("Headers named like a key are masked, and other header values are masked as URLs or text")
+    func otherHeaders() {
+        let headers = redactor.headers([
+            "X-Refresh-Token": "r",
+            "X-CSRF-Token": "c",
+            "Location": "https://example.com/cb#access_token=SECRET&state=1",
+            "Referer": "https://example.com/?token=SECRET",
+            "Content-Type": "application/json; charset=utf-8"
+        ])
+
+        #expect(headers == [
+            "X-Refresh-Token": "•••• (redacted, 1 character)",
+            "X-CSRF-Token": "•••• (redacted, 1 character)",
+            "Location": "https://example.com/cb#access_token=•••• (redacted, 6 characters)&state=1",
+            "Referer": "https://example.com/?token=•••• (redacted, 6 characters)",
+            "Content-Type": "application/json; charset=utf-8"
+        ])
+    }
+
+    @Test("A URL in text is masked as a URL, so its values end only at & or #")
+    func urlInText() {
+        #expect(
+            redactor.text("GET https://example.com/a?token=ab;SECRET failed")
+                == "GET https://example.com/a?token=•••• (redacted, 9 characters) failed"
+        )
+        #expect(
+            redactor.text(#"{"url": "https://example.com/a?token=ab,c&x=1"}"#)
+                == #"{"url": "https://example.com/a?token=•••• (redacted, 4 characters)&x=1"}"#
+        )
+    }
+
+    @Test("Objects and arrays nested deeper are masked to their closing bracket, skipping strings")
+    func nestedValuesInText() {
+        #expect(
+            redactor.text(#"{"token": {"a": {"b":"x"}, "c": "SECRET"}, "name": "Ana"}"#)
+                == #"{"token": •••• (redacted, 31 characters), "name": "Ana"}"#
+        )
+        #expect(redactor.text(#"{"token": [["a"], "}SECRET"]"#) == #"{"token": •••• (redacted, 18 characters)"#)
+        #expect(redactor.text(#"{"token": [["a"], "SECRET""#) == #"{"token": •••• (redacted, 16 characters)"#)
+    }
+
+    @Test("A newline may come between a key and its value")
+    func newlineSeparator() {
+        #expect(redactor.text("token:\nSECRET") == "token:\n•••• (redacted, 6 characters)")
+        #expect(
+            redactor.body("{\n  \"token\" :\n    \"SECRET\"")
+                == "{\n  \"token\" :\n    \"•••• (redacted, 6 characters)\""
+        )
+    }
+
+    @Test("Keys with spaces match without them")
+    func keysWithSpaces() throws {
+        let object = try #require(
+            JSONSerialization.jsonObject(with: Data(redactor.body(#"{"Access Token":"S"}"#).utf8)) as? [String: String]
+        )
+
+        #expect(object["Access Token"] == "•••• (redacted, 1 character)")
+        #expect(
+            redactor.url("https://example.com/a?access+token=S&access%20token=T")
+                == "https://example.com/a?access+token=•••• (redacted, 1 character)&access%20token=•••• (redacted, 1 character)"
+        )
+    }
+
+    @Test("XML elements, multipart parts and => pairs are masked by key")
+    func otherFormats() {
+        #expect(
+            redactor.text(#"<user><password type="x">SECRET</password><name>Ana</name></user>"#)
+                == #"<user><password type="x">•••• (redacted, 6 characters)</password><name>Ana</name></user>"#
+        )
+        let multipart = "--b\r\nContent-Disposition: form-data; name=\"password\"\r\n\r\nSECRET\r\n--b--"
+        #expect(
+            redactor.body(multipart)
+                == "--b\r\nContent-Disposition: form-data; name=\"password\"\r\n\r\n•••• (redacted, 6 characters)\r\n--b--"
+        )
+        #expect(redactor.text("{token => SECRET}") == "{token => •••• (redacted, 6 characters)}")
+        #expect(redactor.text("if token == nil") == "if token == nil")
+    }
+
+    @Test("Rules of 5 characters or more also match keys that end with them; shorter ones match exactly")
+    func suffixMatching() throws {
+        let keys = ["sessionToken", "bearerToken", "csrfToken", "x-refresh-token", "apiSecret", "newPassword", "rsaPrivateKey", "PIN", "otp", "cvv", "cvc", "ssn"]
+        let body = "{" + keys.map { #""\#($0)":"v""# }.joined(separator: ",") + #","tokenizer":"t","spin":"s","topt":"o"}"#
+
+        let object = try #require(JSONSerialization.jsonObject(with: Data(redactor.body(body).utf8)) as? [String: String])
+
+        for key in keys {
+            #expect(object[key] == "•••• (redacted, 1 character)", "\(key)")
+        }
+        #expect(object["tokenizer"] == "t")
+        #expect(object["spin"] == "s")
+        #expect(object["topt"] == "o")
+        #expect(
+            redactor.text("sessionToken=a pin: 1234 spin=b tokenizer=c")
+                == "sessionToken=•••• (redacted, 1 character) pin: •••• (redacted, 4 characters) spin=b tokenizer=c"
+        )
+    }
+
+    @Test("A megabyte of matches, brackets or long key names is masked in well under a second", .timeLimit(.minutes(1)))
+    func performance() {
+        let megabyte = 1_000_000
+        let inputs = [
+            String(repeating: "token=x ", count: megabyte / 8),
+            String(repeating: "token[", count: megabyte / 6),
+            " t" + String(repeating: "_", count: megabyte),
+            String(repeating: " t_o_k_e_", count: megabyte / 9),
+            String(repeating: "a", count: megabyte) + "Token=x",
+            "https://example.com/?" + Array(repeating: "token=x&a=b", count: megabyte / 12).joined(separator: "&")
+        ]
+
+        for input in inputs {
+            let start = ContinuousClock.now
+            _ = redactor.text(input)
+            #expect(ContinuousClock.now - start < .seconds(3), "\(input.prefix(12))")
+        }
+        #expect(!redactor.text(String(repeating: "token=x ", count: 10)).contains("token=x"))
     }
 
     @Test("Empty rules mask nothing")

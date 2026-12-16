@@ -9,16 +9,18 @@ import Foundation
 
 /// The names whose values are masked in everything an AI agent receives.
 ///
-/// Header names match without regard to case or the whitespace around them. Keys match whole key names after
-/// normalising both sides: lowercased, with `_` and `-` removed. So `access_token` also matches `accessToken`,
-/// `access-token` and `ACCESS_TOKEN`, while `token` matches none of these, nor `tokenizer` or `notoken`.
+/// Header names match without regard to case or the whitespace around them, and also as keys in free text, such
+/// as `Authorization: Bearer …`. Keys are normalised on both sides, lowercased and without `_`, `-` or whitespace,
+/// so `access_token` matches `accessToken`, `ACCESS-TOKEN` and `Access Token`. A rule of 5 characters or more
+/// also matches keys that end with it (`token` matches `sessionToken`, not `tokenizer`); a shorter one, such as
+/// `pin`, matches only the whole key. A header named like a key, such as `X-Refresh-Token`, is masked too.
 struct AgentRedactionRules: Codable, Equatable {
 
     /// Request and response headers.
     var headerNames: [String]
     /// Keys in JSON bodies at any depth, URL query items and fragments (also inside brackets, as in
-    /// `user[password]`), form bodies, log metadata, and `key=value`, `key: value` or `"key": "value"` pairs in
-    /// log message text.
+    /// `user[password]`), form bodies, log metadata, and pairs such as `key=value`, `key: value`,
+    /// `"key": "value"` or `key => value`, XML elements and multipart parts in free text.
     var keys: [String]
 
     static let defaults = AgentRedactionRules(
@@ -40,8 +42,14 @@ struct AgentRedactionRules: Codable, Equatable {
             "id_token",
             "auth_token",
             "client_secret",
+            "private_key",
             "api_key",
-            "apikey"
+            "apikey",
+            "pin",
+            "otp",
+            "cvv",
+            "cvc",
+            "ssn"
         ]
     )
 }
