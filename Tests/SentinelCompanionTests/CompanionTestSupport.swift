@@ -12,6 +12,7 @@ extension RemoteNetworkEntry {
 
     /// A finished `GET` that answered 200, unless told otherwise.
     static func sample(
+        createdAt: Date = Date(),
         method: String = "GET",
         url: String = "https://api.example.com/v1/users",
         requestHeaders: [String: String] = [:],
@@ -25,7 +26,7 @@ extension RemoteNetworkEntry {
     ) -> RemoteNetworkEntry {
         RemoteNetworkEntry(
             id: UUID(),
-            createdAt: Date(),
+            createdAt: createdAt,
             method: method,
             url: url,
             requestHeaders: requestHeaders,
