@@ -44,7 +44,7 @@ final class DeviceSession: ObservableObject {
     @Published private(set) var selectedMac: DiscoveredMac?
 
     private let store: MacConnectionStore
-    private let recorder: RemoteNetworkRecorder
+    private let recorder: RemoteEventRecorder
     private var isSearching = false
     private var browser: NWBrowser?
     private var connection: RemoteConnection?
@@ -56,7 +56,7 @@ final class DeviceSession: ObservableObject {
 
     // MARK: - Lifecycle
 
-    init(store: MacConnectionStore, recorder: RemoteNetworkRecorder = .shared) {
+    init(store: MacConnectionStore, recorder: RemoteEventRecorder = .shared) {
         self.store = store
         self.recorder = recorder
         isEnabled = store.isEnabled
@@ -238,8 +238,8 @@ private extension DeviceSession {
             mockBridge = RemoteMockBridge(store: APIMockStore.shared) { [weak connection] message in
                 connection?.send(message)
             }
-            recorder.startForwarding { [weak connection] entry in
-                connection?.send(RemoteMessage.networkEntry(entry), isDroppable: true)
+            recorder.startForwarding { [weak connection] event in
+                connection?.send(RemoteMessage(event), isDroppable: true)
             }
         case .message(.mockCommand(let command)):
             mockBridge?.apply(command)

@@ -44,7 +44,7 @@ final class InMemoryPairingKeyStore: RemotePairingKeyStore {
 }
 
 /// Collects a connection's events, which arrive on the main queue, for a test to take one at a time.
-final class RemoteEventRecorder {
+final class ConnectionEventLog {
 
     struct Timeout: Error {}
 
@@ -104,8 +104,8 @@ final class RemoteLoopback {
 
     let macStore = InMemoryPairingKeyStore()
     let deviceStore = InMemoryPairingKeyStore()
-    let macEvents = RemoteEventRecorder()
-    let deviceEvents = RemoteEventRecorder()
+    let macEvents = ConnectionEventLog()
+    let deviceEvents = ConnectionEventLog()
 
     // Set on the main queue, where the listener runs.
     private(set) var macConnection: RemoteConnection?
@@ -137,7 +137,7 @@ final class RemoteLoopback {
         listener.start(queue: .main)
         let deadline = Date().addingTimeInterval(5)
         while listener.port == nil || listener.port == NWEndpoint.Port.any {
-            guard Date() < deadline else { throw RemoteEventRecorder.Timeout() }
+            guard Date() < deadline else { throw ConnectionEventLog.Timeout() }
             try await Task.sleep(nanoseconds: 10_000_000)
         }
     }

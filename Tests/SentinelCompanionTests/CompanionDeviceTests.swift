@@ -192,7 +192,7 @@ struct CompanionDeviceTests {
             }
             try await Task.sleep(nanoseconds: 10_000_000)
         }
-        throw RemoteEventRecorder.Timeout()
+        throw ConnectionEventLog.Timeout()
     }
 
     private func waitForPort(of listener: NWListener) async throws -> NWEndpoint.Port {
@@ -203,14 +203,14 @@ struct CompanionDeviceTests {
             }
             try await Task.sleep(nanoseconds: 10_000_000)
         }
-        throw RemoteEventRecorder.Timeout()
+        throw ConnectionEventLog.Timeout()
     }
 
     private func connectDevice(
         to port: UInt16,
         keyStore: InMemoryPairingKeyStore
-    ) -> (connection: RemoteConnection, events: RemoteEventRecorder) {
-        let events = RemoteEventRecorder()
+    ) -> (connection: RemoteConnection, events: ConnectionEventLog) {
+        let events = ConnectionEventLog()
         let connection = RemoteConnection(
             connection: NWConnection(
                 host: "127.0.0.1",
@@ -237,7 +237,7 @@ struct CompanionDeviceTests {
             }
             try await Task.sleep(nanoseconds: 10_000_000)
         }
-        throw RemoteEventRecorder.Timeout()
+        throw ConnectionEventLog.Timeout()
     }
 }
 

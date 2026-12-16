@@ -18,7 +18,7 @@ import Testing
 struct DeviceSessionTests {
 
     private let directory: TemporaryDirectory
-    private let recorder = RemoteNetworkRecorder(feed: SentinelEventFeed())
+    private let recorder = RemoteEventRecorder(feed: SentinelEventFeed())
 
     init() throws {
         directory = try TemporaryDirectory()
@@ -33,33 +33,33 @@ struct DeviceSessionTests {
         #expect(DeviceSession.listed([studio, air, studioOverPeerToPeer]) == [air, studio])
     }
 
-    @Test("Switching on searches, starts recording requests and is remembered")
+    @Test("Switching on searches, starts recording and is remembered")
     func switchingOn() {
         let store = makeStore()
         let session = DeviceSession(store: store, recorder: recorder)
 
         session.setEnabled(true)
-        recorder.record(entry())
+        recorder.record(SentinelEvent.networkEntry(entry()))
 
         #expect(session.status == .searching)
         // The Simulator reaches the Mac on localhost rather than through Bonjour.
         #expect(session.macs.map(\.name) == ["This Mac"])
-        #expect(recorder.recordedEntries.count == 1)
+        #expect(recorder.recordedEvents.count == 1)
         #expect(makeStore().isEnabled)
     }
 
-    @Test("Switching off stops searching and forgets the recorded requests")
+    @Test("Switching off stops searching and forgets what was recorded")
     func switchingOff() {
         let session = DeviceSession(store: makeStore(), recorder: recorder)
         session.setEnabled(true)
-        recorder.record(entry())
+        recorder.record(SentinelEvent.networkEntry(entry()))
 
         session.setEnabled(false)
-        recorder.record(entry())
+        recorder.record(SentinelEvent.networkEntry(entry()))
 
         #expect(session.status == .off)
         #expect(session.macs.isEmpty)
-        #expect(recorder.recordedEntries.isEmpty)
+        #expect(recorder.recordedEvents.isEmpty)
     }
 
     @Test("A session left on resumes when the tool is created")

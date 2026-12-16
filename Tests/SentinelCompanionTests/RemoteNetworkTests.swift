@@ -97,13 +97,15 @@ struct RemoteNetworkTests {
     @Test("While recording, the recorder keeps what the event feed sends, and stops listening when switched off")
     func recordsFromFeed() {
         let feed = SentinelEventFeed()
-        let recorder = RemoteNetworkRecorder(feed: feed)
-        let first = entry()
+        let recorder = RemoteEventRecorder(feed: feed)
+        let first = SentinelEvent.networkEntry(entry())
+        let message = SentinelEvent.logMessage(RemoteLogMessage.sample())
 
         recorder.setRecording(true)
-        feed.send(SentinelEvent.networkEntry(first))
+        feed.send(first)
+        feed.send(message)
 
-        #expect(recorder.recordedEntries == [first])
+        #expect(recorder.recordedEvents == [first, message])
 
         recorder.setRecording(false)
 
@@ -112,67 +114,124 @@ struct RemoteNetworkTests {
 
     @Test("Nothing is recorded while the Mac connection is off")
     func offRecordsNothing() {
-        let recorder = RemoteNetworkRecorder()
+        let recorder = RemoteEventRecorder()
 
-        recorder.record(entry())
+        recorder.record(SentinelEvent.networkEntry(entry()))
+        recorder.record(SentinelEvent.logMessage(RemoteLogMessage.sample()))
 
-        #expect(recorder.recordedEntries.isEmpty)
+        #expect(recorder.recordedEvents.isEmpty)
     }
 
     @Test("A finished request replaces its started entry and moves to the end")
     func replacesEntry() {
-        let recorder = RemoteNetworkRecorder()
+        let recorder = RemoteEventRecorder()
         recorder.setRecording(true)
         var started = entry()
         let other = entry()
-        recorder.record(started)
-        recorder.record(other)
+        recorder.record(SentinelEvent.networkEntry(started))
+        recorder.record(SentinelEvent.networkEntry(other))
 
         started.duration = 0.2
-        recorder.record(started)
+        recorder.record(SentinelEvent.networkEntry(started))
 
-        #expect(recorder.recordedEntries == [other, started])
+        #expect(recorder.recordedEvents == [SentinelEvent.networkEntry(other), SentinelEvent.networkEntry(started)])
+    }
+
+    @Test("Requests and messages are kept in one list, in the order they were recorded")
+    func oneList() {
+        let recorder = RemoteEventRecorder()
+        recorder.setRecording(true)
+        let first = SentinelEvent.logMessage(RemoteLogMessage.sample(text: "First"))
+        let request = SentinelEvent.networkEntry(entry())
+        let second = SentinelEvent.logMessage(RemoteLogMessage.sample(text: "Second"))
+
+        recorder.record(first)
+        recorder.record(request)
+        recorder.record(second)
+
+        #expect(recorder.recordedEvents == [first, request, second])
     }
 
     @Test("The oldest requests go once the kept ones exceed the budget")
     func budget() {
         let first = entry(bodySize: 60)
         let second = entry(bodySize: 60)
-        let recorder = RemoteNetworkRecorder(maximumSize: first.approximateSize + 10)
+        let recorder = RemoteEventRecorder(maximumSize: first.approximateSize + 10)
         recorder.setRecording(true)
 
-        recorder.record(first)
-        recorder.record(second)
+        recorder.record(SentinelEvent.networkEntry(first))
+        recorder.record(SentinelEvent.networkEntry(second))
 
-        #expect(recorder.recordedEntries == [second])
+        #expect(recorder.recordedEvents == [SentinelEvent.networkEntry(second)])
     }
 
-    @Test("A connected Mac gets the kept requests first, then each new one")
-    func forwarding() {
-        let recorder = RemoteNetworkRecorder()
+    @Test("Messages count toward the same budget as requests")
+    func messageBudget() {
+        let old = RemoteLogMessage.sample(text: String(repeating: "a", count: 100))
+        let new = RemoteLogMessage.sample(text: String(repeating: "b", count: 100))
+        let recorder = RemoteEventRecorder(maximumSize: old.approximateSize + 10)
         recorder.setRecording(true)
-        let kept = entry()
-        let new = entry()
+
+        recorder.record(SentinelEvent.logMessage(old))
+        recorder.record(SentinelEvent.logMessage(new))
+
+        #expect(recorder.recordedEvents == [SentinelEvent.logMessage(new)])
+    }
+
+    @Test("At most 5,000 messages are kept, the oldest going first, while the requests between them stay")
+    func messageCountCap() {
+        let recorder = RemoteEventRecorder()
+        recorder.setRecording(true)
+        let first = SentinelEvent.logMessage(RemoteLogMessage.sample(text: "First"))
+        var requests: [SentinelEvent] = []
+        recorder.record(first)
+
+        for index in 0..<RemoteEventRecorder.maximumLogMessageCount {
+            if index % 1_000 == 0 {
+                let request = SentinelEvent.networkEntry(entry())
+                requests.append(request)
+                recorder.record(request)
+            }
+            recorder.record(SentinelEvent.logMessage(RemoteLogMessage.sample()))
+        }
+
+        let events = recorder.recordedEvents
+        let messageCount = events.filter { event in
+            if case .logMessage = event { return true }
+            return false
+        }.count
+        #expect(messageCount == RemoteEventRecorder.maximumLogMessageCount)
+        #expect(!events.contains(first))
+        #expect(requests.allSatisfy(events.contains))
+    }
+
+    @Test("A connected Mac gets the kept events first, then each new one")
+    func forwarding() {
+        let recorder = RemoteEventRecorder()
+        recorder.setRecording(true)
+        let kept = SentinelEvent.networkEntry(entry())
+        let new = SentinelEvent.logMessage(RemoteLogMessage.sample())
         recorder.record(kept)
-        var forwarded: [RemoteNetworkEntry] = []
+        var forwarded: [SentinelEvent] = []
 
         recorder.startForwarding { forwarded.append($0) }
         recorder.record(new)
         recorder.stopForwarding()
-        recorder.record(entry())
+        recorder.record(SentinelEvent.networkEntry(entry()))
 
         #expect(forwarded == [kept, new])
     }
 
-    @Test("Switching the connection off forgets the kept requests")
+    @Test("Switching the connection off forgets the kept events")
     func switchingOff() {
-        let recorder = RemoteNetworkRecorder()
+        let recorder = RemoteEventRecorder()
         recorder.setRecording(true)
-        recorder.record(entry())
+        recorder.record(SentinelEvent.networkEntry(entry()))
+        recorder.record(SentinelEvent.logMessage(RemoteLogMessage.sample()))
 
         recorder.setRecording(false)
 
-        #expect(recorder.recordedEntries.isEmpty)
+        #expect(recorder.recordedEvents.isEmpty)
     }
 
     // MARK: - Over the connection
@@ -200,6 +259,27 @@ struct RemoteNetworkTests {
 
         #expect(try await loopback.macEvents.next() == .message(.logMessage(message)))
     }
+
+    @Test("A message the app logs goes from the feed through the recorder to the Mac")
+    func messageFullTrip() async throws {
+        let loopback = try RemoteLoopback()
+        try await loopback.start()
+        try await loopback.pair()
+        let feed = SentinelEventFeed()
+        let recorder = RemoteEventRecorder(feed: feed)
+        let message = RemoteLogMessage.sample(createdAt: Date(timeIntervalSinceReferenceDate: 0))
+        recorder.setRecording(true)
+        recorder.startForwarding { [loopback] event in
+            loopback.deviceConnection?.send(RemoteMessage(event), isDroppable: true)
+        }
+
+        feed.send(SentinelEvent.logMessage(message))
+
+        #expect(try await loopback.macEvents.next() == .message(.logMessage(message)))
+        recorder.setRecording(false)
+    }
+
+    // MARK: - Helpers
 
     private func entry(bodySize: Int = 0) -> RemoteNetworkEntry {
         RemoteNetworkEntry(

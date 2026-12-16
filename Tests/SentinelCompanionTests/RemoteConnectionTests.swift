@@ -63,7 +63,7 @@ struct RemoteConnectionTests {
 
         loopback.macConnection?.confirmPairing()
 
-        await #expect(throws: RemoteEventRecorder.Timeout.self) {
+        await #expect(throws: ConnectionEventLog.Timeout.self) {
             try await loopback.deviceEvents.next(within: 1) { $0.isConnected }
         }
         #expect(loopback.macStore.pairedPeerIDs.isEmpty)
