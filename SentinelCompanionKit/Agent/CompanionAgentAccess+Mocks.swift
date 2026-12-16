@@ -48,7 +48,7 @@ public extension CompanionAgentAccess {
         let entry = try sharedRequest(requestID, of: device)
         let store = try editableStore()
         guard entry.isCompleted else {
-            throw AgentAccessError.invalidArgument("request_id", "The request hasn't finished yet.")
+            throw AgentAccessError.requestNotFinished(requestID)
         }
         var values = AgentMockValues(draft: APIMockDraft(response: entry))
         try values.apply(fields, redactor: settings.redactor)

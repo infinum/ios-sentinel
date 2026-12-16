@@ -24,8 +24,13 @@ enum AgentTools {
     static func register(on server: Server, access: CompanionAgentAccess) async {
         for tool in all {
             let run = tool.run
+            let known = AgentSchema.propertyNames(of: tool.definition.inputSchema)
             await server.addTool(tool.definition) { arguments, _ in
-                try await run(AgentArguments(arguments), access)
+                // A misspelt filter would otherwise be dropped and the agent would get everything.
+                if let unknown = arguments.keys.sorted().first(where: { !known.contains($0) }) {
+                    throw AgentArguments.invalid(unknown, "Unknown argument.")
+                }
+                return try await run(AgentArguments(arguments), access)
             }
         }
     }
@@ -97,7 +102,7 @@ extension AgentTools {
             name: "get_device",
             description: "The app and device open in Sentinel Companion: names, versions, whether it's connected, how many requests and log messages were captured and are shared, whether the view is paused and whether API mocking is on.",
             inputSchema: AgentSchema.object([:]),
-            annotations: [.readOnly]
+            annotations: [.readOnly, .closedWorld]
         ),
         run: { _, access in
             try await AgentTools.answer(access) { try $0.device() }
@@ -107,19 +112,19 @@ extension AgentTools {
     static let listRequests = AgentTool(
         definition: Tool(
             name: "list_requests",
-            description: "The captured network requests, newest first: ID, time, method, URL, status or error, duration, response size and the mock that answered. No headers or bodies. Says how many more match than were returned.",
+            description: "The captured network requests, newest first: ID, time, method, URL, status or error, duration, response size and the mock that answered. No headers or bodies. Says how many more match than were returned. Secrets are masked. In Selected mode only entries the developer marked are listed.",
             inputSchema: AgentSchema.object([
                 "method": AgentSchema.string("Only this HTTP method, such as GET."),
                 "host": AgentSchema.string("Only this host, such as api.example.com."),
                 "path_contains": AgentSchema.string("Only URLs whose path contains this text."),
-                "status": AgentSchema.string("A status code such as 404, or a range such as 400-499."),
+                "status": AgentSchema.stringOrInteger("A status code such as 404, or a range such as 400-499."),
                 "errors_only": AgentSchema.boolean("Only requests that failed or answered 400 or more."),
                 "mocked_only": AgentSchema.boolean("Only requests an API mock answered."),
                 "search": AgentSchema.string("Text to find in the method or URL. Bodies aren't searched."),
                 "since": AgentSchema.string("An ISO 8601 time, or the ID of a request to list the ones after."),
                 "limit": AgentSchema.integer("How many to return; 50 by default, at most 200.")
             ]),
-            annotations: [.readOnly]
+            annotations: [.readOnly, .closedWorld]
         ),
         run: { arguments, access in
             let query = try arguments.requestQuery()
@@ -135,7 +140,7 @@ extension AgentTools {
                 ["id": AgentSchema.string("The request's ID from list_requests.")],
                 required: ["id"]
             ),
-            annotations: [.readOnly]
+            annotations: [.readOnly, .closedWorld]
         ),
         run: { arguments, access in
             let id = try arguments.requiredString("id")
@@ -155,7 +160,7 @@ extension AgentTools {
                 ],
                 required: ["id", "part"]
             ),
-            annotations: [.readOnly]
+            annotations: [.readOnly, .closedWorld]
         ),
         run: { arguments, access in
             let id = try arguments.requiredString("id")
@@ -174,7 +179,7 @@ extension AgentTools {
     static let listLogMessages = AgentTool(
         definition: Tool(
             name: "list_log_messages",
-            description: "The app's captured log messages, newest first: ID, time, level, label and the first 300 characters of the text. Says how many more match than were returned.",
+            description: "The app's captured log messages, newest first: ID, time, level, label and the first 300 characters of the text. Says how many more match than were returned. Secrets are masked. In Selected mode only entries the developer marked are listed.",
             inputSchema: AgentSchema.object([
                 "min_level": AgentSchema.enumeration(
                     ["trace", "debug", "info", "notice", "warning", "error", "critical"],
@@ -185,7 +190,7 @@ extension AgentTools {
                 "since": AgentSchema.string("An ISO 8601 time, or the ID of a message to list the ones after."),
                 "limit": AgentSchema.integer("How many to return; 50 by default, at most 200.")
             ]),
-            annotations: [.readOnly]
+            annotations: [.readOnly, .closedWorld]
         ),
         run: { arguments, access in
             let query = try arguments.logQuery()
@@ -201,7 +206,7 @@ extension AgentTools {
                 ["id": AgentSchema.string("The message's ID from list_log_messages.")],
                 required: ["id"]
             ),
-            annotations: [.readOnly]
+            annotations: [.readOnly, .closedWorld]
         ),
         run: { arguments, access in
             let id = try arguments.requiredString("id")
@@ -214,7 +219,7 @@ extension AgentTools {
             name: "list_mocks",
             description: "The app's API mocks: ID, name, group, whether it's on, method, URL pattern, response, delay and whether it can be edited (mocks defined in the app's code can only be switched on or off); and whether mocking is on at all.",
             inputSchema: AgentSchema.object([:]),
-            annotations: [.readOnly]
+            annotations: [.readOnly, .closedWorld]
         ),
         run: { _, access in
             try await AgentTools.answer(access) { try $0.mocks() }
@@ -229,7 +234,7 @@ extension AgentTools {
                 ["id": AgentSchema.string("The mock's ID from list_mocks.")],
                 required: ["id"]
             ),
-            annotations: [.readOnly]
+            annotations: [.readOnly, .closedWorld]
         ),
         run: { arguments, access in
             let id = try arguments.requiredString("id")
@@ -241,7 +246,8 @@ extension AgentTools {
         definition: Tool(
             name: "create_mock",
             description: "Creates an API mock on the device: it answers requests whose method and URL match with the given status, headers and body, or fails them with a network error, after the delay. It starts on unless enabled is false, and switches off mocks for the same endpoint.",
-            inputSchema: AgentSchema.object(AgentSchema.mockProperties, required: ["name", "url_pattern"])
+            inputSchema: AgentSchema.object(AgentSchema.mockProperties, required: ["name", "url_pattern"]),
+            annotations: [.closedWorld]
         ),
         run: { arguments, access in
             let fields = try arguments.mockFields()
@@ -252,13 +258,14 @@ extension AgentTools {
     static let createMockFromRequest = AgentTool(
         definition: Tool(
             name: "create_mock_from_request",
-            description: "Creates a mock that answers like a captured request was answered: the same method and path, status, headers and full response body, which you don't need to fetch first. Any field given overrides the captured one.",
+            description: "Creates a mock that answers like a captured request was answered: the same method and path, status, headers and full response body, which you don't need to fetch first. Any field given overrides the captured one. The request must be shared.",
             inputSchema: AgentSchema.object(
                 AgentSchema.mockProperties.merging(
                     ["request_id": AgentSchema.string("The request's ID from list_requests.")]
                 ) { _, new in new },
                 required: ["request_id"]
-            )
+            ),
+            annotations: [.closedWorld]
         ),
         run: { arguments, access in
             let requestID = try arguments.requiredString("request_id")
@@ -276,7 +283,8 @@ extension AgentTools {
                     ["id": AgentSchema.string("The mock's ID from list_mocks.")]
                 ) { _, new in new },
                 required: ["id"]
-            )
+            ),
+            annotations: [.closedWorld]
         ),
         run: { arguments, access in
             let id = try arguments.requiredString("id")
@@ -295,7 +303,8 @@ extension AgentTools {
                     "enabled": AgentSchema.boolean("On or off.")
                 ],
                 required: ["id", "enabled"]
-            )
+            ),
+            annotations: [.idempotent, .closedWorld]
         ),
         run: { arguments, access in
             let id = try arguments.requiredString("id")
@@ -311,7 +320,8 @@ extension AgentTools {
             inputSchema: AgentSchema.object(
                 ["enabled": AgentSchema.boolean("On or off.")],
                 required: ["enabled"]
-            )
+            ),
+            annotations: [.idempotent, .closedWorld]
         ),
         run: { arguments, access in
             let isEnabled = try arguments.requiredBool("enabled")
@@ -327,7 +337,7 @@ extension AgentTools {
                 ["id": AgentSchema.string("The mock's ID from list_mocks.")],
                 required: ["id"]
             ),
-            annotations: [.destructive]
+            annotations: [.destructive, .closedWorld]
         ),
         run: { arguments, access in
             let id = try arguments.requiredString("id")
@@ -400,12 +410,23 @@ enum AgentSchema {
         ])
     }
 
+    static func stringOrInteger(_ description: String) -> Value {
+        Value.object([
+            "type": Value.array([Value.string("string"), Value.string("integer")]),
+            "description": Value.string(description)
+        ])
+    }
+
     static func stringMap(_ description: String) -> Value {
         Value.object([
             "type": Value.string("object"),
             "additionalProperties": Value.object(["type": Value.string("string")]),
             "description": Value.string(description)
         ])
+    }
+
+    static func propertyNames(of schema: Value) -> Set<String> {
+        Set((schema.objectValue?["properties"]?.objectValue ?? [:]).keys)
     }
 
     private static func property(_ type: String, _ description: String) -> Value {
@@ -429,12 +450,12 @@ struct AgentArguments: Sendable {
 
     func string(_ name: String) throws -> String? {
         guard let value = present(name) else { return nil }
-        guard let string = value.stringValue else { throw Self.wrongType(name, "a string") }
+        guard let string = value.stringValue else { throw Self.invalid(name, "Expected a string.") }
         return string
     }
 
     func requiredString(_ name: String) throws -> String {
-        guard let string = try string(name) else { throw MCPError.invalidParams("\(name) is required.") }
+        guard let string = try string(name) else { throw Self.invalid(name, "Required.") }
         return string
     }
 
@@ -447,32 +468,32 @@ struct AgentArguments: Sendable {
         if let double = value.doubleValue, double.rounded() == double, abs(double) < 1e15 {
             return Int(double)
         }
-        throw Self.wrongType(name, "a whole number")
+        throw Self.invalid(name, "Expected a whole number.")
     }
 
     func double(_ name: String) throws -> Double? {
         guard let value = present(name) else { return nil }
-        guard let number = value.numberValue else { throw Self.wrongType(name, "a number") }
+        guard let number = value.numberValue else { throw Self.invalid(name, "Expected a number.") }
         return number
     }
 
     func bool(_ name: String) throws -> Bool? {
         guard let value = present(name) else { return nil }
-        guard let bool = value.boolValue else { throw Self.wrongType(name, "true or false") }
+        guard let bool = value.boolValue else { throw Self.invalid(name, "Expected true or false.") }
         return bool
     }
 
     func requiredBool(_ name: String) throws -> Bool {
-        guard let bool = try bool(name) else { throw MCPError.invalidParams("\(name) is required.") }
+        guard let bool = try bool(name) else { throw Self.invalid(name, "Required.") }
         return bool
     }
 
     func stringMap(_ name: String) throws -> [String: String]? {
         guard let value = present(name) else { return nil }
-        guard let object = value.objectValue else { throw Self.wrongType(name, "an object of strings") }
+        guard let object = value.objectValue else { throw Self.invalid(name, "Expected an object of strings.") }
         var map: [String: String] = [:]
         for (key, value) in object {
-            guard let string = value.stringValue else { throw Self.wrongType("\(name).\(key)", "a string") }
+            guard let string = value.stringValue else { throw Self.invalid("\(name).\(key)", "Expected a string.") }
             map[key] = string
         }
         return map
@@ -484,8 +505,9 @@ struct AgentArguments: Sendable {
         return value
     }
 
-    private static func wrongType(_ name: String, _ expected: String) -> MCPError {
-        MCPError.invalidParams("\(name) must be \(expected).")
+    /// In the facade's form, so every bad argument reads the same.
+    static func invalid(_ name: String, _ reason: String) -> MCPError {
+        MCPError.invalidParams(AgentAccessError.invalidArgument(name, reason).message)
     }
 }
 
@@ -497,8 +519,8 @@ extension AgentArguments {
         query.host = try string("host")
         query.pathContains = try string("path_contains")
         // A code may come as a number.
-        if let code = values["status"]?.intValue {
-            query.status = String(code)
+        if values["status"]?.numberValue != nil {
+            query.status = try int("status").map(String.init)
         } else {
             query.status = try string("status")
         }
@@ -523,7 +545,7 @@ extension AgentArguments {
     func bodyPart() throws -> AgentBodyPart {
         let name = try requiredString("part")
         guard let part = AgentBodyPart(rawValue: name) else {
-            throw MCPError.invalidParams("part must be request or response.")
+            throw Self.invalid("part", "Expected request or response.")
         }
         return part
     }

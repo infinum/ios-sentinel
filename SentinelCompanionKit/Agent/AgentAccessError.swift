@@ -18,6 +18,8 @@ public enum AgentAccessError: Error, Equatable, Sendable {
     /// Also for a request that doesn't exist, so an agent can't tell the two apart.
     case requestNotShared(String)
     case messageNotShared(String)
+    /// A mock can't start from a request that has no response yet; the agent can try again later.
+    case requestNotFinished(String)
     case mockNotFound(String)
     case mockDefinedInCode
     /// The agent called the tool wrongly: the argument's name, and what was expected.
@@ -35,6 +37,8 @@ public enum AgentAccessError: Error, Equatable, Sendable {
             return "Request \(id) isn't shared."
         case .messageNotShared(let id):
             return "Log message \(id) isn't shared."
+        case .requestNotFinished(let id):
+            return "Request \(id) hasn't finished yet."
         case .mockNotFound(let id):
             return "There's no mock \(id)."
         case .mockDefinedInCode:

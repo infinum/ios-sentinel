@@ -18,10 +18,29 @@ extension CompanionAgentAccess {
 
     /// Access to a device with sample traffic, holding secrets to mask, and mocks that change on the Mac as a
     /// connected device would change them.
+    ///
+    /// - Parameters:
+    ///   - sharedURLs: The requests to mark for the Selected mode, by URL.
+    ///   - isConnected: `false` for a device that went away, whose mocks can't be changed.
     @_spi(AgentTesting)
-    public static func demo(settings: AgentAccessSettings) -> CompanionAgentAccess {
+    public static func demo(
+        settings: AgentAccessSettings,
+        sharedURLs: Set<String> = [],
+        isConnected: Bool = true
+    ) -> CompanionAgentAccess {
         let device = RemoteDevice.demo()
+        let shared = device.timeline.items.compactMap(\.request).filter { sharedURLs.contains($0.url) }
+        device.setShared(true, requests: Set(shared.map(\.id)))
+        if !isConnected {
+            device.detach(reason: RemoteConnection.CloseReason.cancelled)
+        }
         return CompanionAgentAccess(settings: settings) { device }
+    }
+
+    /// Access while no device is open in the window.
+    @_spi(AgentTesting)
+    public static func withoutDevice(settings: AgentAccessSettings) -> CompanionAgentAccess {
+        CompanionAgentAccess(settings: settings) { nil }
     }
 }
 

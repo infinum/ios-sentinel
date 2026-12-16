@@ -327,6 +327,19 @@ struct CompanionAgentMockTests {
         #expect(loopback.localMocks.isEmpty)
     }
 
+    @Test("A mock can't start from a request still waiting for its response")
+    func fromRequestInFlight() {
+        let (device, loopback) = makeDevice()
+        let entry = RemoteNetworkEntry.sample(isCompleted: false)
+        device.handle(.networkEntry(entry))
+
+        #expect(throws: AgentAccessError.requestNotFinished(entry.id.uuidString)) {
+            try makeAccess(device).createMock(fromRequest: entry.id.uuidString, fields: AgentMockFields())
+        }
+        #expect(!AgentAccessError.requestNotFinished(entry.id.uuidString).isInvalidArgument)
+        #expect(loopback.localMocks.isEmpty)
+    }
+
     @Test("A header or body still holding the mask keeps its value")
     func maskKept() throws {
         let (device, loopback) = makeDevice()
