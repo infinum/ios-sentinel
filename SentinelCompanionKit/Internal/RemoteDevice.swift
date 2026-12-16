@@ -133,7 +133,7 @@ extension RemoteDevice {
     }
 }
 
-// MARK: - Network entries
+// MARK: - Requests
 
 private extension RemoteDevice {
 

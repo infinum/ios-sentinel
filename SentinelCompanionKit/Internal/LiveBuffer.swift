@@ -19,8 +19,8 @@ struct LiveBuffer<Item: Identifiable & Equatable>: Equatable {
     private(set) var items: [Item] = []
     private(set) var pendingItems: [Item] = []
     private(set) var isPaused = false
-    /// The IDs in `items` and `pendingItems`. Log messages are always new, so this spares searching both
-    /// lists for each one.
+    /// The IDs in `items` and `pendingItems`. Log messages are almost always new, so this spares searching
+    /// both lists for each one.
     private var ids: Set<Item.ID> = []
 
     init(maximumCount: Int) {

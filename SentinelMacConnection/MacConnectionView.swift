@@ -20,7 +20,7 @@ struct MacConnectionView: View {
 
     var body: some View {
         List {
-            Section(footer: Text("Sentinel Companion shows the app's network traffic live and controls its API mocks.")) {
+            Section(footer: Text("Sentinel Companion shows the app's requests and log messages live and controls its API mocks.")) {
                 Toggle(
                     "Connect to Mac",
                     isOn: Binding(

@@ -11,8 +11,8 @@ import Sentinel
 import SentinelRemote
 import SwiftUI
 
-/// Tool which connects the app to Sentinel Companion, which shows the app's network traffic live and controls
-/// its API mocks.
+/// Tool which connects the app to Sentinel Companion, which shows the app's network requests and log messages
+/// live and controls its API mocks.
 ///
 /// The first connection to a Mac pairs the two: both show a six-digit code, and the user allows the
 /// connection on the Mac after checking the codes match. Later connections are made without asking, and
