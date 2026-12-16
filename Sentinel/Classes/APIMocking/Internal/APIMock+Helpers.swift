@@ -119,7 +119,7 @@ extension APIMock {
     }
 
     /// `group` trimmed, or `nil` when it's missing or blank.
-    static func groupName(from group: String?) -> String? {
+    package static func groupName(from group: String?) -> String? {
         guard let group = group?.trimmingCharacters(in: .whitespacesAndNewlines), !group.isEmpty else {
             return nil
         }

@@ -167,17 +167,164 @@ struct CompanionAgentMockTests {
         let access = makeAccess(device)
         var new = fields(name: "Login", pattern: "/login")
         new.body = #"{"ok":true}"#
+        new.group = "Auth"
+        new.method = "POST"
+        new.delay = 2
+        new.enabled = false
         let created = try access.createMock(new)
         var change = AgentMockFields()
         change.statusCode = 401
 
-        _ = try access.updateMock(id: created.id, fields: change)
+        let detail = try access.updateMock(id: created.id, fields: change)
 
         let saved = try #require(loopback.localMocks.first)
         #expect(loopback.localMocks.count == 1)
         #expect(saved.name == "Login")
         #expect(saved.url == .wildcard("/login"))
         #expect(saved.response == .http(statusCode: 401, headers: [:], body: .json(#"{"ok":true}"#)))
+        #expect(saved.group == "Auth")
+        #expect(saved.method == .post)
+        #expect(saved.delay == 2)
+        #expect(!loopback.enabledIDs.contains(saved.id))
+        #expect(!detail.isEnabled)
+    }
+
+    @Test("A body holding a mask is refused unless it's the masked current body, which keeps the current one")
+    func maskedBody() throws {
+        let (device, loopback) = makeDevice()
+        let access = makeAccess(device)
+        var new = fields(name: "Login", pattern: "/login")
+        new.body = #"{"token":"real","id":1}"#
+        let created = try access.createMock(new)
+        let shownBody = try #require(try access.mock(id: created.id).body)
+        var changed = AgentMockFields()
+        changed.body = shownBody.replacingOccurrences(of: "1", with: "2")
+
+        #expect(throws: AgentAccessError.invalidArgument("body", "The body holds a masked value; leave body out to keep the current one, or send it without masks.")) {
+            try access.updateMock(id: created.id, fields: changed)
+        }
+        var unchanged = AgentMockFields()
+        unchanged.body = shownBody
+        unchanged.statusCode = 201
+        _ = try access.updateMock(id: created.id, fields: unchanged)
+
+        let saved = try #require(loopback.localMocks.first)
+        #expect(saved.response == .http(statusCode: 201, headers: [:], body: .json(#"{"token":"real","id":1}"#)))
+        var masked = fields(name: "Other", pattern: "/other")
+        masked.body = shownBody
+        #expect(throws: AgentAccessError.invalidArgument("body", "The body holds a masked value; leave body out to keep the current one, or send it without masks.")) {
+            try access.createMock(masked)
+        }
+    }
+
+    @Test("A URL pattern is shown masked, and kept when the masked one comes back")
+    func maskedPattern() throws {
+        let (device, loopback) = makeDevice()
+        let access = makeAccess(device)
+        let created = try access.createMock(fields(name: "Search", pattern: "/search?token=secret*"))
+        let shown = try access.mock(id: created.id).urlPattern
+
+        #expect(!shown.contains("secret"))
+        #expect(try access.mocks().mocks.first?.urlPattern == shown)
+
+        var same = AgentMockFields()
+        same.urlPattern = shown
+        same.statusCode = 404
+        _ = try access.updateMock(id: created.id, fields: same)
+        #expect(loopback.localMocks.first?.url == .wildcard("/search?token=secret*"))
+
+        var other = AgentMockFields()
+        other.urlPattern = "/other?" + shown.split(separator: "?").last.map(String.init)!
+        #expect(throws: AgentAccessError.invalidArgument("url_pattern", "The pattern holds a masked value; leave url_pattern out to keep the current one, or send it without masks.")) {
+            try access.updateMock(id: created.id, fields: other)
+        }
+    }
+
+    @Test("A masked header is matched to the current one whatever its case")
+    func maskedHeaderCase() throws {
+        let (device, loopback) = makeDevice()
+        let access = makeAccess(device)
+        var new = fields(name: "Login", pattern: "/login")
+        new.headers = ["Authorization": "Bearer real"]
+        let created = try access.createMock(new)
+        let shown = try #require(try access.mock(id: created.id).headers?["Authorization"])
+        var change = AgentMockFields()
+        change.headers = ["authorization": shown]
+
+        _ = try access.updateMock(id: created.id, fields: change)
+
+        #expect(loopback.localMocks.first?.response == .http(statusCode: 200, headers: ["authorization": "Bearer real"], body: .json("")))
+    }
+
+    @Test("Smart quotes in a body are straightened, as the editor does")
+    func repairedQuotes() throws {
+        let (device, loopback) = makeDevice()
+        var new = fields(name: "Login", pattern: "/login")
+        new.body = "{“ok”: true}"
+        new.group = "  "
+
+        _ = try makeAccess(device).createMock(new)
+
+        let saved = try #require(loopback.localMocks.first)
+        #expect(saved.response == .http(statusCode: 200, headers: [:], body: .json(#"{"ok": true}"#)))
+        #expect(saved.group == nil)
+    }
+
+    @Test("A mock from a request keeps the device's real body, the secrets in it included")
+    func fromRequestSecrets() throws {
+        let (device, loopback) = makeDevice()
+        let entry = RemoteNetworkEntry.sample(
+            url: "https://api.example.com/v1/token",
+            responseHeaders: ["Content-Type": "application/json"],
+            responseBody: Data(#"{"access_token":"x"}"#.utf8)
+        )
+        device.handle(.networkEntry(entry))
+
+        _ = try makeAccess(device).createMock(fromRequest: entry.id.uuidString, fields: AgentMockFields())
+
+        guard case .http(_, _, .json(let body)) = try #require(loopback.localMocks.first).response else {
+            Issue.record("Expected an HTTP response")
+            return
+        }
+        #expect(body.contains(#""access_token""#))
+        #expect(body.contains(#""x""#))
+        #expect(!AgentRedactor.containsMask(body))
+    }
+
+    @Test("A mock from a request with a body the Mac can't use as text starts with no body")
+    func fromRequestUnusableBody() throws {
+        let (device, loopback) = makeDevice()
+        let binary = RemoteNetworkEntry.sample(
+            url: "https://api.example.com/v1/logo",
+            responseBody: Data([0x89, 0x50, 0x4E, 0x47, 0xFF, 0xD8])
+        )
+        let large = RemoteNetworkEntry.sample(
+            url: "https://api.example.com/v1/export",
+            responseBody: Data(repeating: UInt8(ascii: "a"), count: RemoteNetworkEntry.maximumBodySize + 1)
+        )
+        device.handle(.networkEntry(binary))
+        device.handle(.networkEntry(large))
+        let access = makeAccess(device)
+
+        _ = try access.createMock(fromRequest: binary.id.uuidString, fields: AgentMockFields())
+        _ = try access.createMock(fromRequest: large.id.uuidString, fields: AgentMockFields())
+
+        #expect(loopback.localMocks.count == 2)
+        for mock in loopback.localMocks {
+            #expect(mock.response == .http(statusCode: 200, headers: [:], body: .json("")))
+        }
+    }
+
+    @Test("A mock from a request answered with a status the editor wouldn't save is refused")
+    func fromRequestBadStatus() {
+        let (device, loopback) = makeDevice()
+        let entry = RemoteNetworkEntry.sample(statusCode: 999)
+        device.handle(.networkEntry(entry))
+
+        #expect(throws: AgentAccessError.invalidArgument("status_code", "Expected a status code from 100 to 599.")) {
+            try makeAccess(device).createMock(fromRequest: entry.id.uuidString, fields: AgentMockFields())
+        }
+        #expect(loopback.localMocks.isEmpty)
     }
 
     @Test("A header or body still holding the mask keeps its value")
@@ -227,6 +374,12 @@ struct CompanionAgentMockTests {
 
         #expect(summary.isEnabled)
         #expect(loopback.enabledIDs.contains(appMock.id))
+
+        let off = try access.setMockEnabled(id: appMock.id, isEnabled: false)
+
+        #expect(!off.isEnabled)
+        #expect(!off.isEditable)
+        #expect(!loopback.enabledIDs.contains(appMock.id))
     }
 
     @Test("A mock made on the Mac can be deleted")

@@ -28,12 +28,19 @@ extension CompanionAgentAccess {
 extension AgentAccessSettings {
 
     /// Settings in a throwaway defaults suite, with the token kept in memory.
+    ///
+    /// The suite is emptied right away rather than when the tests finish, which nothing here sees: the settings
+    /// keep working from memory, and only what they write afterwards is left behind.
     @_spi(AgentTesting)
     public static func inMemory(mode: SharingMode) -> AgentAccessSettings {
         let suiteName = "com.infinum.sentinel.companion.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suiteName) ?? UserDefaults.standard
+        // Never the user's own defaults.
+        guard let defaults = UserDefaults(suiteName: suiteName) else {
+            preconditionFailure("Couldn't make the defaults suite \(suiteName).")
+        }
         let settings = AgentAccessSettings(defaults: defaults, tokenStore: AgentMemoryTokenStore())
         settings.mode = mode
+        defaults.removePersistentDomain(forName: suiteName)
         return settings
     }
 }

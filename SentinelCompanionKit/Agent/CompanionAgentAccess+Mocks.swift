@@ -36,7 +36,7 @@ public extension CompanionAgentAccess {
     func createMock(_ fields: AgentMockFields) throws -> AgentMockDetail {
         let store = try editableStore()
         var values = AgentMockValues.blank
-        try values.apply(fields)
+        try values.apply(fields, redactor: settings.redactor)
         let mock = try values.makeMock(id: Self.newMockID())
         return save(mock, isEnabled: fields.enabled ?? true, in: store)
     }
@@ -51,7 +51,7 @@ public extension CompanionAgentAccess {
             throw AgentAccessError.invalidArgument("request_id", "The request hasn't finished yet.")
         }
         var values = AgentMockValues(draft: APIMockDraft(response: entry))
-        try values.apply(fields)
+        try values.apply(fields, redactor: settings.redactor)
         let mock = try values.makeMock(id: Self.newMockID())
         return save(mock, isEnabled: fields.enabled ?? true, in: store)
     }
@@ -61,7 +61,7 @@ public extension CompanionAgentAccess {
         let (current, isEditable) = try Self.find(id, in: store)
         guard isEditable else { throw AgentAccessError.mockDefinedInCode }
         var values = AgentMockValues(mock: current)
-        try values.apply(fields)
+        try values.apply(fields, redactor: settings.redactor)
         let mock = try values.makeMock(id: current.id)
         return save(mock, isEnabled: fields.enabled ?? store.isEnabled(current), in: store)
     }
@@ -70,19 +70,11 @@ public extension CompanionAgentAccess {
         let store = try editableStore()
         let (mock, isEditable) = try Self.find(id, in: store)
         store.setEnabled(isEnabled, for: mock)
-        let summary = summary(of: mock, isEditable: isEditable, store: store)
-        return AgentMockSummary(
-            id: summary.id,
-            name: summary.name,
-            group: summary.group,
-            isEnabled: isEnabled,
-            method: summary.method,
-            matchKind: summary.matchKind,
-            urlPattern: summary.urlPattern,
-            response: summary.response,
-            delay: summary.delay,
-            isEditable: summary.isEditable,
-            warning: summary.warning
+        return summary(
+            of: mock,
+            isEditable: isEditable,
+            store: store,
+            isEnabled: isEnabled
         )
     }
 
@@ -138,7 +130,13 @@ private extension CompanionAgentAccess {
         )
     }
 
-    func summary(of mock: APIMock, isEditable: Bool, store: RemoteAPIMockStore) -> AgentMockSummary {
+    /// `isEnabled` overrides the store's switch, which changes only once the device answers.
+    func summary(
+        of mock: APIMock,
+        isEditable: Bool,
+        store: RemoteAPIMockStore,
+        isEnabled: Bool? = nil
+    ) -> AgentMockSummary {
         let response: String
         switch mock.response {
         case .http(let statusCode, _, _):
@@ -150,10 +148,10 @@ private extension CompanionAgentAccess {
             id: mock.id,
             name: mock.name,
             group: mock.group,
-            isEnabled: store.isEnabled(mock),
+            isEnabled: isEnabled ?? store.isEnabled(mock),
             method: mock.method?.rawValue ?? "ANY",
             matchKind: mock.url.kind.rawValue,
-            urlPattern: mock.url.pattern,
+            urlPattern: settings.redactor.url(mock.url.pattern),
             response: response,
             delay: mock.delay,
             isEditable: isEditable,
@@ -192,7 +190,7 @@ private extension CompanionAgentAccess {
             isEditable: isEditable,
             method: mock.method?.rawValue ?? "ANY",
             matchKind: mock.url.kind.rawValue,
-            urlPattern: mock.url.pattern,
+            urlPattern: redactor.url(mock.url.pattern),
             statusCode: statusCode,
             headers: headers,
             body: body,

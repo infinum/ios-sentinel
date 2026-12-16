@@ -131,11 +131,14 @@ public struct APIMock: Identifiable, Equatable, Sendable {
 
 // MARK: - Delay
 
-private extension APIMock {
+extension APIMock {
 
     /// An hour is long enough to look like a request that never answers, and keeps the value finite,
     /// which the list's formatting and `JSONEncoder` both need.
-    static let maximumDelay: TimeInterval = 3600
+    package static let maximumDelay: TimeInterval = 3600
+}
+
+private extension APIMock {
 
     static func clampedDelay(_ delay: TimeInterval) -> TimeInterval {
         delay.isNaN ? 0 : min(max(delay, 0), maximumDelay)

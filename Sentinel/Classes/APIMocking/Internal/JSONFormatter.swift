@@ -83,7 +83,7 @@ package enum JSONFormatter {
     ///
     /// Keyboards with smart punctuation turn typed `"` into `“` or `”`. Valid JSON is returned as it is,
     /// so typographic quotes inside string values, common in Croatian „text“, are left alone.
-    static func repairingQuotes(in text: String) -> String {
+    package static func repairingQuotes(in text: String) -> String {
         guard !isValid(text) else { return text }
         let repaired = text
             .replacingOccurrences(of: "[“”„‟″]", with: "\"", options: .regularExpression)

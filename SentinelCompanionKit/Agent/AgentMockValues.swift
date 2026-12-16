@@ -76,15 +76,16 @@ extension AgentMockValues {
 
 extension AgentMockValues {
 
-    /// Applies the fields the agent gave. A header or body still holding the mask keeps its current value, so
-    /// an agent can't overwrite a real secret with the mask it was shown.
-    mutating func apply(_ fields: AgentMockFields) throws {
+    /// Applies the fields the agent gave, so that an agent can't overwrite a real secret with the mask it was
+    /// shown. A pattern or body sent back exactly as it was shown, masks and all, keeps its current value, and
+    /// one holding a mask with anything else changed is refused. A header whose value holds a mask keeps the
+    /// current value of the header with that name.
+    mutating func apply(_ fields: AgentMockFields, redactor: AgentRedactor) throws {
         if let name = fields.name {
             self.name = name
         }
         if let group = fields.group {
-            let trimmed = group.trimmingCharacters(in: .whitespacesAndNewlines)
-            self.group = trimmed.isEmpty ? nil : trimmed
+            self.group = APIMock.groupName(from: group)
         }
         if let method = fields.method {
             self.method = try Self.method(named: method)
@@ -95,13 +96,18 @@ extension AgentMockValues {
             }
             self.matchKind = matchKind
         }
-        if let pattern = fields.urlPattern {
+        if let pattern = fields.urlPattern, !AgentRedactor.containsMask(pattern) {
             self.pattern = pattern
+        } else if let pattern = fields.urlPattern, pattern != redactor.url(self.pattern) {
+            throw AgentAccessError.invalidArgument(
+                "url_pattern",
+                "The pattern holds a masked value; leave url_pattern out to keep the current one, or send it without masks."
+            )
         }
-        try applyResponse(fields)
+        try applyResponse(fields, redactor: redactor)
         if let delay = fields.delay {
-            guard (0...3600).contains(delay) else {
-                throw AgentAccessError.invalidArgument("delay", "Expected seconds from 0 to 3600.")
+            guard (0...APIMock.maximumDelay).contains(delay) else {
+                throw AgentAccessError.invalidArgument("delay", "Expected seconds from 0 to \(Int(APIMock.maximumDelay)).")
             }
             self.delay = delay
         }
@@ -117,6 +123,16 @@ extension AgentMockValues {
         if let error = url.validationError {
             throw AgentAccessError.invalidArgument("url_pattern", error)
         }
+        var response = response
+        if case .http(let statusCode, let headers, .json(let body)) = response {
+            // A status can also come from the request a mock is made from.
+            guard Self.statusCodes.contains(statusCode) else { throw Self.invalidStatusCode }
+            response = APIMock.Response.http(
+                statusCode: statusCode,
+                headers: headers,
+                body: APIMock.Body.json(JSONFormatter.repairingQuotes(in: body))
+            )
+        }
         return APIMock(
             id: id,
             name: name,
@@ -129,7 +145,13 @@ extension AgentMockValues {
         )
     }
 
-    private mutating func applyResponse(_ fields: AgentMockFields) throws {
+    private static let statusCodes = 100...599
+    private static let invalidStatusCode = AgentAccessError.invalidArgument(
+        "status_code",
+        "Expected a status code from 100 to 599."
+    )
+
+    private mutating func applyResponse(_ fields: AgentMockFields, redactor: AgentRedactor) throws {
         if fields.networkError != nil, fields.statusCode != nil {
             throw AgentAccessError.invalidArgument("network_error", "Give either status_code or network_error, not both.")
         }
@@ -153,16 +175,20 @@ extension AgentMockValues {
             }
         }
         if let newStatus = fields.statusCode {
-            guard (100...599).contains(newStatus) else {
-                throw AgentAccessError.invalidArgument("status_code", "Expected a status code from 100 to 599.")
-            }
+            guard Self.statusCodes.contains(newStatus) else { throw Self.invalidStatusCode }
             statusCode = newStatus
         }
         if let newHeaders = fields.headers {
             headers = try Self.headers(newHeaders, keeping: headers)
         }
+        // Compared whole, never merged key by key: which masked value is which can't be told for sure.
         if let newBody = fields.body, !AgentRedactor.containsMask(newBody) {
             body = newBody
+        } else if let newBody = fields.body, newBody != redactor.body(body) {
+            throw AgentAccessError.invalidArgument(
+                "body",
+                "The body holds a masked value; leave body out to keep the current one, or send it without masks."
+            )
         }
         response = APIMock.Response.http(
             statusCode: statusCode,
