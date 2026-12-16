@@ -89,6 +89,32 @@ struct LiveBufferTests {
         #expect(buffer.isPaused)
     }
 
+    @Test("While paused, an item that is waiting is replaced in place")
+    func pausedReplacesWaiting() {
+        var buffer = LiveBuffer<TimelineItem>(maximumCount: 10)
+        buffer.setPaused(true)
+        var waiting = RemoteNetworkEntry.sample(isCompleted: false)
+        buffer.add(TimelineItem.request(waiting))
+
+        waiting.statusCode = 201
+        buffer.add(TimelineItem.request(waiting))
+
+        #expect(buffer.pendingItems == [TimelineItem.request(waiting)])
+        #expect(buffer.items.isEmpty)
+    }
+
+    @Test("An item added again after clearing is new")
+    func addedAgainAfterClear() {
+        var buffer = LiveBuffer<TimelineItem>(maximumCount: 10)
+        let item = TimelineItem.request(RemoteNetworkEntry.sample())
+        buffer.add(item)
+
+        buffer.clear()
+        buffer.add(item)
+
+        #expect(buffer.items == [item])
+    }
+
     @Test("Log messages are kept in order, the latest within the cap")
     func messages() {
         var buffer = LiveBuffer<RemoteLogMessage>(maximumCount: 2)
