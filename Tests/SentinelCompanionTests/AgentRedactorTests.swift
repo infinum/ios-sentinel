@@ -111,6 +111,117 @@ struct AgentRedactorTests {
         )
     }
 
+    @Test("Header names are matched without the whitespace around them")
+    func headerWhitespace() {
+        #expect(
+            redactor.headers([" Authorization ": "Bearer abc"])
+                == [" Authorization ": "Bearer •••• (redacted, 3 characters)"]
+        )
+    }
+
+    @Test("URL fragments and the password in a URL are masked")
+    func fragmentAndUserInfo() {
+        #expect(
+            redactor.url("https://example.com/cb#access_token=SECRET&state=1")
+                == "https://example.com/cb#access_token=•••• (redacted, 6 characters)&state=1"
+        )
+        #expect(
+            redactor.url("https://example.com/a?page=1#/route?token=SECRET")
+                == "https://example.com/a?page=1#/route?token=•••• (redacted, 6 characters)"
+        )
+        #expect(
+            redactor.url("https://ana:SECRET@example.com/a?page=1")
+                == "https://ana:•••• (redacted, 6 characters)@example.com/a?page=1"
+        )
+        #expect(
+            redactor.text("GET https://ana:SECRET@example.com/a")
+                == "GET https://ana:•••• (redacted, 6 characters)@example.com/a"
+        )
+    }
+
+    @Test("A value in a URL or form body ends only at & or #")
+    func wholeQueryValue() {
+        #expect(
+            redactor.url("https://example.com/a?token=ab;cd,ef'g&page=2")
+                == "https://example.com/a?token=•••• (redacted, 10 characters)&page=2"
+        )
+        #expect(redactor.body("password=a,b;c\"d&x=1") == "password=•••• (redacted, 7 characters)&x=1")
+    }
+
+    @Test("Bracketed and percent-encoded keys in URLs and form bodies are masked")
+    func bracketedKeys() {
+        #expect(
+            redactor.url("https://example.com/a?user[password]=SECRET&token[]=X&q=1")
+                == "https://example.com/a?user[password]=•••• (redacted, 6 characters)&token[]=•••• (redacted, 1 character)&q=1"
+        )
+        #expect(
+            redactor.body("user%5Bpassword%5D=SECRET&pass%77ord=S2")
+                == "user%5Bpassword%5D=•••• (redacted, 6 characters)&pass%77ord=•••• (redacted, 2 characters)"
+        )
+        #expect(redactor.text("sent user[password]=SECRET") == "sent user[password]=•••• (redacted, 6 characters)")
+    }
+
+    @Test("Quoted values, colons and spaces around the separator, and Swift's print format are masked in text")
+    func quotedText() {
+        #expect(redactor.text(#"password="my secret value""#) == #"password="•••• (redacted, 15 characters)""#)
+        #expect(redactor.text("token='a b'") == "token='•••• (redacted, 3 characters)'")
+        #expect(
+            redactor.text(#"Credentials(token: "abc", user: "ana")"#)
+                == #"Credentials(token: "•••• (redacted, 3 characters)", user: "ana")"#
+        )
+        #expect(
+            redactor.text(#"accessToken: Optional("abc")"#)
+                == #"accessToken: Optional("•••• (redacted, 3 characters)")"#
+        )
+        #expect(redactor.text("password: SECRET") == "password: •••• (redacted, 6 characters)")
+        #expect(redactor.text("password = SECRET") == "password = •••• (redacted, 6 characters)")
+        #expect(redactor.text("Error: the token expired") == "Error: the token expired")
+    }
+
+    @Test("Numbers, literals, escaped quotes and cut-off strings are masked in text")
+    func jsonLikeText() {
+        #expect(redactor.text(#"{"token": 12345, "a": 1}"#) == #"{"token": •••• (redacted, 5 characters), "a": 1}"#)
+        #expect(redactor.text(#"{"token": null}"#) == #"{"token": •••• (redacted, 4 characters)}"#)
+        #expect(redactor.text(#"{"password":true}"#) == #"{"password":•••• (redacted, 4 characters)}"#)
+        #expect(
+            redactor.text(#"{\"token\": \"SECRET\"}"#)
+                == #"{\"token\": \"•••• (redacted, 6 characters)\"}"#
+        )
+        #expect(redactor.body(#"{"name": "Ana", "token": "abcdef"#) == #"{"name": "Ana", "token": "•••• (redacted, 6 characters)"#)
+        #expect(
+            redactor.body(#"{"token": {"v": "S"}, "ids": ["a"], "name": "Ana""#)
+                == #"{"token": •••• (redacted, 10 characters), "ids": ["a"], "name": "Ana""#
+        )
+        #expect(redactor.text("token: [a, b] done") == "token: •••• (redacted, 6 characters) done")
+    }
+
+    @Test("Keys match ignoring case, _ and -, but only whole key names")
+    func keyNormalisation() throws {
+        let body = #"{"accessToken":"a","refreshToken":"b","idToken":"c","authToken":"d","apiKey":"e","clientSecret":"f","ACCESS-TOKEN":"g","tokenizer":"h","notoken":"i"}"#
+
+        let object = try #require(JSONSerialization.jsonObject(with: Data(redactor.body(body).utf8)) as? [String: String])
+
+        for key in ["accessToken", "refreshToken", "idToken", "authToken", "apiKey", "clientSecret", "ACCESS-TOKEN"] {
+            #expect(object[key] == "•••• (redacted, 1 character)", "\(key)")
+        }
+        #expect(object["tokenizer"] == "h")
+        #expect(object["notoken"] == "i")
+        #expect(
+            redactor.text("accessToken=a ACCESS-TOKEN=b access__token=c tokenizer=d notoken=e")
+                == "accessToken=•••• (redacted, 1 character) ACCESS-TOKEN=•••• (redacted, 1 character) access__token=•••• (redacted, 1 character) tokenizer=d notoken=e"
+        )
+        #expect(
+            redactor.url("https://example.com/a?apiKey=k&tokenizer=t")
+                == "https://example.com/a?apiKey=•••• (redacted, 1 character)&tokenizer=t"
+        )
+        #expect(
+            redactor.metadata(["clientSecret": "s", "tokenizer": "t"])
+                == ["clientSecret": "•••• (redacted, 1 character)", "tokenizer": "t"]
+        )
+        let custom = AgentRedactor(rules: AgentRedactionRules(headerNames: [], keys: ["Session-ID"]))
+        #expect(custom.text("sessionId=1") == "sessionId=•••• (redacted, 1 character)")
+    }
+
     @Test("Empty rules mask nothing")
     func emptyRules() {
         let redactor = AgentRedactor(rules: AgentRedactionRules(headerNames: [], keys: []))
