@@ -14,8 +14,8 @@ import PulseUI
 
 /// Tool which shows the Pulse console with the app's logs and network requests.
 ///
-/// While the app is connected to Sentinel Companion through `MacConnectionTool`, the requests Pulse logs
-/// also show up live on the Mac.
+/// While the app is connected to Sentinel Companion through `MacConnectionTool`, the requests and messages
+/// Pulse stores also show up live on the Mac.
 ///
 /// Pulse removed its embeddable macOS console in 5.0, so the tool is available on iOS only.
 /// It works with Pulse 4 and 5. Pulse 5.2 and newer require iOS 18 to show the console, and
@@ -40,7 +40,7 @@ public struct PulseTool: Tool {
     public init(store: LoggerStore = .shared, name: String = "Pulse") {
         self.store = store
         self.name = name
-        PulseNetworkForwarder.start(for: store)
+        PulseForwarder.start(for: store)
     }
 }
 
