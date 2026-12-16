@@ -50,7 +50,7 @@ extension APIMock.URLPattern {
     }
 
     /// Why the pattern can't match anything, or `nil` when it's usable.
-    var validationError: String? {
+    package var validationError: String? {
         do {
             _ = try compile()
             return nil
