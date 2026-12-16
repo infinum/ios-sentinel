@@ -78,6 +78,19 @@ struct CompanionAgentAccessTests {
         #expect(throws: AgentAccessError.messageNotShared(message.id.uuidString)) {
             try access.logMessage(id: message.id.uuidString)
         }
+        #expect(throws: AgentAccessError.requestNotShared(hidden.id.uuidString)) {
+            var query = AgentRequestQuery()
+            query.since = hidden.id.uuidString
+            return try access.requests(query)
+        }
+        #expect(throws: AgentAccessError.requestNotShared(hidden.id.uuidString)) {
+            try access.requestBody(
+                id: hidden.id.uuidString,
+                part: .response,
+                maxBytes: nil
+            )
+        }
+        #expect(try access.logMessages(AgentLogQuery()).items.isEmpty)
         #expect(AgentAccessError.requestNotShared(missing).message == "Request \(missing) isn't shared.")
     }
 
@@ -239,6 +252,23 @@ struct CompanionAgentAccessTests {
         #expect(!encoded.contains("Ana"))
     }
 
+    @Test("An error's text comes back masked, in the list and in the details")
+    func maskedError() throws {
+        let device = RemoteDevice(info: RemoteLoopback.device)
+        let entry = RemoteNetworkEntry.sample(
+            statusCode: nil,
+            errorDescription: "Request failed: token=abc"
+        )
+        device.handle(.networkEntry(entry))
+        let access = makeAccess(.all, device)
+
+        let summary = try #require(access.requests(AgentRequestQuery()).items.first)
+        let detail = try access.request(id: entry.id.uuidString)
+
+        #expect(summary.error == "Request failed: token=•••• (redacted, 3 characters)")
+        #expect(detail.error == summary.error)
+    }
+
     @Test("A mocked request names the mock that answered")
     func mockName() throws {
         let device = RemoteDevice(info: RemoteLoopback.device)
@@ -330,6 +360,56 @@ struct CompanionAgentAccessTests {
                 maxBytes: 0
             )
         }
+    }
+
+    @Test("A cut keeps whole characters")
+    func cutOnCharacterBoundary() throws {
+        let device = RemoteDevice(info: RemoteLoopback.device)
+        let entry = RemoteNetworkEntry.sample(responseBody: Data("ééé".utf8))
+        device.handle(.networkEntry(entry))
+
+        let body = try makeAccess(.all, device).requestBody(
+            id: entry.id.uuidString,
+            part: .response,
+            maxBytes: 3
+        )
+
+        #expect(body.text == "é")
+        #expect(body.isCutOff)
+    }
+
+    @Test("A body cut off at the most that can be returned doesn't ask for more")
+    func cutOffAtMaximum() throws {
+        let device = RemoteDevice(info: RemoteLoopback.device)
+        // Masking makes each value longer, so the masked text outgrows the largest max_bytes.
+        let pairs = String(repeating: "token=abc&", count: RemoteNetworkEntry.maximumBodySize / 10)
+        let entry = RemoteNetworkEntry.sample(responseBody: Data(pairs.utf8))
+        device.handle(.networkEntry(entry))
+
+        let body = try makeAccess(.all, device).requestBody(
+            id: entry.id.uuidString,
+            part: .response,
+            maxBytes: AgentRequestBodyLimit.maximumBytes + 1
+        )
+
+        #expect(body.isCutOff)
+        #expect(body.text?.utf8.count ?? 0 <= AgentRequestBodyLimit.maximumBytes)
+        #expect(body.note == "Cut off at \(AgentRequestBodyLimit.maximumBytes) bytes, the most that can be returned.")
+    }
+
+    @Test("A body names its request by the entry's ID, however the agent wrote it")
+    func bodyRequestID() throws {
+        let device = RemoteDevice(info: RemoteLoopback.device)
+        let entry = RemoteNetworkEntry.sample()
+        device.handle(.networkEntry(entry))
+
+        let body = try makeAccess(.all, device).requestBody(
+            id: entry.id.uuidString.lowercased(),
+            part: .request,
+            maxBytes: nil
+        )
+
+        #expect(body.requestID == entry.id.uuidString)
     }
 
     @Test("A missing body says so")

@@ -125,7 +125,7 @@ public extension CompanionAgentAccess {
         let contentType = Self.header("Content-Type", in: headers)
         guard let body, body.size > 0 else {
             return AgentBody(
-                requestID: id,
+                requestID: entry.id.uuidString,
                 part: part.rawValue,
                 contentType: contentType,
                 size: 0,
@@ -137,7 +137,7 @@ public extension CompanionAgentAccess {
         let size = ByteCountFormatter.string(fromByteCount: Int64(body.size), countStyle: .file)
         guard let text = body.readableText else {
             return AgentBody(
-                requestID: id,
+                requestID: entry.id.uuidString,
                 part: part.rawValue,
                 contentType: contentType,
                 size: body.size,
@@ -153,11 +153,13 @@ public extension CompanionAgentAccess {
             let sent = ByteCountFormatter.string(fromByteCount: Int64(body.data.count), countStyle: .file)
             notes.append("The device sent only the first \(sent) of \(size).")
         }
-        if isCutOff {
+        if isCutOff, limit < AgentRequestBodyLimit.maximumBytes {
             notes.append("Cut off at \(limit) bytes. Ask again with a larger max_bytes, up to \(AgentRequestBodyLimit.maximumBytes), for more.")
+        } else if isCutOff {
+            notes.append("Cut off at \(limit) bytes, the most that can be returned.")
         }
         return AgentBody(
-            requestID: id,
+            requestID: entry.id.uuidString,
             part: part.rawValue,
             contentType: contentType,
             size: body.size,
