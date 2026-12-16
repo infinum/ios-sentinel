@@ -249,8 +249,11 @@ struct PulseForwarderTests {
     private func withStore(_ body: (LoggerStore) throws -> Void) throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("SentinelPulseTests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
         let store = try LoggerStore(storeURL: directory.appendingPathComponent("logs.pulse"), options: [.create])
+        defer {
+            try? store.close()
+            try? FileManager.default.removeItem(at: directory)
+        }
         try body(store)
     }
 }

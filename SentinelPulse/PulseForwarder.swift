@@ -19,6 +19,8 @@ final class PulseForwarder {
     private static let lock = NSLock()
     private static var forwarders: [ObjectIdentifier: PulseForwarder] = [:]
 
+    /// Held so the store's address, which keys `forwarders`, can't be reused by another store.
+    private let store: LoggerStore
     private let subscription: AnyCancellable
 
     /// Starts forwarding the store's requests and messages. A store is forwarded once, however many tools
@@ -32,6 +34,7 @@ final class PulseForwarder {
     }
 
     private init(store: LoggerStore, feed: SentinelEventFeed) {
+        self.store = store
         // Pulse sends events on the thread that logged them; the feed takes them from any thread.
         subscription = store.events.sink { event in
             // Building an event copies bodies and texts, so skip it when nobody listens.
