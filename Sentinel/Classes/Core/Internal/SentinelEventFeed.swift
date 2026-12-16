@@ -10,6 +10,7 @@ import Foundation
 /// Something the app did that Sentinel Companion shows.
 package enum SentinelEvent: Equatable, Sendable {
     case networkEntry(RemoteNetworkEntry)
+    case logMessage(RemoteLogMessage)
 }
 
 /// Where the parts of Sentinel that see what the app does send it, for the Mac connection to pick up.

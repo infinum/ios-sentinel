@@ -71,8 +71,7 @@ extension RemoteNetworkRecorder {
         // Outside the lock: the feed calls `record`, which takes it.
         if isRecording {
             feed.setListener { [weak self] event in
-                switch event {
-                case .networkEntry(let entry):
+                if case .networkEntry(let entry) = event {
                     self?.record(entry)
                 }
             }
