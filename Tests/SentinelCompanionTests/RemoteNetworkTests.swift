@@ -205,6 +205,24 @@ struct RemoteNetworkTests {
         #expect(requests.allSatisfy(events.contains))
     }
 
+    @Test("Messages the byte budget removes no longer count toward the message cap")
+    func budgetKeepsMessageCount() {
+        let padding = String(repeating: "a", count: 95)
+        let messages = (0..<(RemoteEventRecorder.maximumLogMessageCount + 10)).map { index in
+            SentinelEvent.logMessage(RemoteLogMessage.sample(text: String(format: "%05d", index) + padding))
+        }
+        // Small enough to fit next to the last three, so only a wrong count would make the cap remove one.
+        let small = SentinelEvent.logMessage(RemoteLogMessage.sample(text: ""))
+        let messageSize = RemoteLogMessage.sample(text: "00000" + padding).approximateSize
+        let recorder = RemoteEventRecorder(maximumSize: 3 * messageSize + messageSize / 2)
+        recorder.setRecording(true)
+
+        messages.forEach(recorder.record)
+        recorder.record(small)
+
+        #expect(recorder.recordedEvents == messages.suffix(3) + [small])
+    }
+
     @Test("A connected Mac gets the kept events first, then each new one")
     func forwarding() {
         let recorder = RemoteEventRecorder()

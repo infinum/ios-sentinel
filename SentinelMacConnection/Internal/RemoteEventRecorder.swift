@@ -54,7 +54,7 @@ final class RemoteEventRecorder: @unchecked Sendable {
             if event.isLogMessage {
                 messageCount += 1
             }
-            // Requests sit only between the messages that came before them, so the search stops early.
+            // The oldest message is near the front, so the search usually stops early.
             if messageCount > Self.maximumLogMessageCount, let index = events.firstIndex(where: \.isLogMessage) {
                 size -= events.remove(at: index).approximateSize
                 messageCount -= 1
