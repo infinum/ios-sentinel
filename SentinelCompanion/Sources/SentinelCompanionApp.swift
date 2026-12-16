@@ -19,6 +19,15 @@ struct SentinelCompanionApp: App {
             SentinelCompanionView(agentSettings: appDelegate.agentSettings)
                 .frame(minWidth: 860, minHeight: 520)
         }
+
+        Settings {
+            TabView {
+                AgentAccessSettingsView(settings: appDelegate.agentSettings)
+                    .tabItem {
+                        Label("Agent Access", systemImage: "sparkles")
+                    }
+            }
+        }
     }
 }
 
