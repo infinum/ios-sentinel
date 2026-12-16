@@ -64,16 +64,26 @@ private extension LogDetail {
         }
     }
 
+    /// A grid rather than a grouped `Form`, which can be backed by a table view that `NewestRowScroller` would
+    /// find instead of the log table.
     var metadata: some View {
-        Form {
-            ForEach(metadataKeys, id: \.self) { key in
-                LabeledContent(key) {
-                    Text(message.metadata[key] ?? "")
-                        .textSelection(.enabled)
+        ScrollView {
+            Grid(
+                alignment: .leadingFirstTextBaseline,
+                horizontalSpacing: 12,
+                verticalSpacing: 4
+            ) {
+                ForEach(metadataKeys, id: \.self) { key in
+                    GridRow {
+                        Text(key)
+                            .foregroundColor(.secondary)
+                        Text(message.metadata[key] ?? "")
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
             }
         }
-        .formStyle(.grouped)
         .frame(maxHeight: 180)
     }
 

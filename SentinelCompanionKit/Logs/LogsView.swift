@@ -42,11 +42,9 @@ struct LogsView: View {
         } trailing: {
             detail
         }
-        .onChange(of: selectedMessage == nil) { isGone in
-            // The selected message was trimmed off or cleared.
-            if isGone, selectedID != nil {
-                selectedID = nil
-            }
+        .onAppear(perform: dropStaleSelection)
+        .onChange(of: selectedMessage == nil) { _ in
+            dropStaleSelection()
         }
     }
 }
@@ -54,6 +52,13 @@ struct LogsView: View {
 // MARK: - Parts
 
 private extension LogsView {
+
+    /// Clears a selection whose message was trimmed off or cleared, also while the other view was shown.
+    func dropStaleSelection() {
+        if selectedID != nil, selectedMessage == nil {
+            selectedID = nil
+        }
+    }
 
     @ViewBuilder
     var detail: some View {

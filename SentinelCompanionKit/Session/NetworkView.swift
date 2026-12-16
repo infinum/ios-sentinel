@@ -55,11 +55,9 @@ struct NetworkView: View {
             }
         }
         .animation(.default, value: editor?.id)
-        .onChange(of: selectedItem == nil) { isGone in
-            // The selected request was trimmed off or cleared.
-            if isGone, selectedID != nil {
-                selectedID = nil
-            }
+        .onAppear(perform: dropStaleSelection)
+        .onChange(of: selectedItem == nil) { _ in
+            dropStaleSelection()
         }
     }
 }
@@ -67,6 +65,13 @@ struct NetworkView: View {
 // MARK: - Parts
 
 private extension NetworkView {
+
+    /// Clears a selection whose request was trimmed off or cleared, also while the other view was shown.
+    func dropStaleSelection() {
+        if selectedID != nil, selectedItem == nil {
+            selectedID = nil
+        }
+    }
 
     @ViewBuilder
     var inspector: some View {

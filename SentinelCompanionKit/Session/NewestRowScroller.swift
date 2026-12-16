@@ -22,13 +22,32 @@ struct NewestRowScroller: NSViewRepresentable {
         NSView()
     }
 
+    func makeCoordinator() -> Coordinator {
+        Coordinator()
+    }
+
     func updateNSView(_ view: NSView, context: Context) {
-        guard isEnabled, newestID != nil else { return }
+        let coordinator = context.coordinator
+        // Any publish updates the view; only a new row, or following turned back on, should move a table
+        // the user may have scrolled up. The coordinator starts with no row, so the first update scrolls too.
+        let shouldScroll = newestID != coordinator.newestID || (isEnabled && !coordinator.isEnabled)
+        coordinator.newestID = newestID
+        coordinator.isEnabled = isEnabled
+        guard shouldScroll, isEnabled, newestID != nil else { return }
         // In the same update that adds the row, the table doesn't have it yet.
         DispatchQueue.main.async {
             guard let tableView = view.nearestTableView, tableView.numberOfRows > 0 else { return }
             tableView.scrollRowToVisible(tableView.numberOfRows - 1)
         }
+    }
+}
+
+extension NewestRowScroller {
+
+    /// What the last update saw.
+    final class Coordinator {
+        var newestID: UUID?
+        var isEnabled = false
     }
 }
 
