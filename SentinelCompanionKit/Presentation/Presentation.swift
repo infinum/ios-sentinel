@@ -153,3 +153,44 @@ extension TimelineItem {
         }
     }
 }
+
+// MARK: - Log messages
+
+extension RemoteLogMessage.Level {
+
+    var title: String {
+        rawValue.uppercased()
+    }
+
+    /// Grey for the chatty levels, blue for information, orange for warnings, red for errors.
+    var color: Color {
+        switch self {
+        case .trace, .debug: return .gray
+        case .info, .notice: return .blue
+        case .warning: return .orange
+        case .error, .critical: return .red
+        }
+    }
+}
+
+extension RemoteLogMessage {
+
+    /// The start of the text on one line, for the table. A row shows one line, so there's no need to lay out
+    /// 64 KB for it.
+    var summary: String {
+        String(text.prefix(300)).replacingOccurrences(of: "\n", with: " ")
+    }
+
+    /// Where the message was logged: `file:line in function`.
+    var sourceText: String {
+        "\(file):\(line) in \(function)"
+    }
+}
+
+extension Date.FormatStyle {
+
+    /// The time to the millisecond, as messages often come several a second.
+    static var logTime: Date.FormatStyle {
+        Date.FormatStyle().hour().minute().second().secondFraction(.fractional(3))
+    }
+}
