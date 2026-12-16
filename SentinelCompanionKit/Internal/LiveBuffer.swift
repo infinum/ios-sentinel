@@ -67,6 +67,11 @@ struct LiveBuffer<Item: Identifiable & Equatable>: Equatable {
         return trimmed
     }
 
+    /// Whether the item is kept, shown or waiting.
+    func contains(_ id: Item.ID) -> Bool {
+        ids.contains(id)
+    }
+
     mutating func clear() {
         items = []
         pendingItems = []

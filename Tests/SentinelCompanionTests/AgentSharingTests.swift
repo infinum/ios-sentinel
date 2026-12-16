@@ -35,6 +35,36 @@ struct AgentSharingTests {
         #expect(device.sharedMessageIDs == [message.id])
     }
 
+    @Test("Marking an entry the device doesn't keep changes nothing")
+    func unknownIDs() {
+        let device = RemoteDevice(info: RemoteLoopback.device)
+        let entry = RemoteNetworkEntry.sample()
+        device.handle(.networkEntry(entry))
+
+        device.setShared(true, requests: [entry.id, UUID()])
+        device.setShared(true, messages: [UUID()])
+
+        #expect(device.sharedRequestIDs == [entry.id])
+        #expect(device.sharedMessageIDs.isEmpty)
+    }
+
+    @Test("A request or message sent again keeps its mark")
+    func resent() {
+        let device = RemoteDevice(info: RemoteLoopback.device)
+        let entry = RemoteNetworkEntry.sample()
+        let message = RemoteLogMessage.sample()
+        device.handle(.networkEntry(entry))
+        device.handle(.logMessage(message))
+        device.setShared(true, requests: [entry.id])
+        device.setShared(true, messages: [message.id])
+
+        device.handle(.networkEntry(entry))
+        device.handle(.logMessage(message))
+
+        #expect(device.sharedRequestIDs == [entry.id])
+        #expect(device.sharedMessageIDs == [message.id])
+    }
+
     @Test("Clearing a view drops its own marks only")
     func clearing() {
         let device = RemoteDevice(info: RemoteLoopback.device)

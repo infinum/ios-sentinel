@@ -145,9 +145,10 @@ extension RemoteDevice {
 
 extension RemoteDevice {
 
+    /// Only entries the device keeps are marked, as a mark goes when its entry is trimmed off.
     func setShared(_ isShared: Bool, requests ids: Set<UUID>) {
         if isShared {
-            sharedRequestIDs.formUnion(ids)
+            sharedRequestIDs.formUnion(ids.filter(timeline.contains))
         } else {
             sharedRequestIDs.subtract(ids)
         }
@@ -155,7 +156,7 @@ extension RemoteDevice {
 
     func setShared(_ isShared: Bool, messages ids: Set<UUID>) {
         if isShared {
-            sharedMessageIDs.formUnion(ids)
+            sharedMessageIDs.formUnion(ids.filter(logs.contains))
         } else {
             sharedMessageIDs.subtract(ids)
         }
