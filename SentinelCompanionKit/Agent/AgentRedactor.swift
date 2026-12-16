@@ -53,7 +53,7 @@ extension AgentRedactor {
 
     /// Compares keys the way they're written in different conventions: `access_token`, `accessToken`,
     /// `access-token`, `ACCESS_TOKEN` and `Access Token` are the same key.
-    private static func normalisedKey(_ key: String) -> String {
+    static func normalisedKey(_ key: String) -> String {
         key.lowercased().filter { $0 != "_" && $0 != "-" && !$0.isWhitespace }
     }
 

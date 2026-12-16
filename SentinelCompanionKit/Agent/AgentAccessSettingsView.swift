@@ -15,6 +15,7 @@ import SwiftUI
 public struct AgentAccessSettingsView: View {
 
     @ObservedObject private var settings: AgentAccessSettings
+    @State private var confirmsRegenerate = false
 
     public init(settings: AgentAccessSettings) {
         _settings = ObservedObject(wrappedValue: settings)
@@ -38,8 +39,15 @@ public struct AgentAccessSettingsView: View {
                         Button("Copy") {
                             copy(settings.token)
                         }
-                        Button("Regenerate", action: settings.regenerateToken)
-                            .help("Clients using the current token are refused from their next request.")
+                        Button("Regenerate") {
+                            confirmsRegenerate = true
+                        }
+                        .help("Clients using the current token are refused from their next request.")
+                        .confirmationDialog("Regenerate the token?", isPresented: $confirmsRegenerate) {
+                            Button("Regenerate", role: .destructive, action: settings.regenerateToken)
+                        } message: {
+                            Text("Agents using the current token are refused until you add the server again with the new command.")
+                        }
                     }
                 }
             }
@@ -57,7 +65,7 @@ public struct AgentAccessSettingsView: View {
                 }
             }
             Section("Redaction") {
-                Text("Values under these names are masked in everything an agent receives. Keys match whole names, ignoring case, `_` and `-`, so `access_token` also covers `accessToken`. Log message text is only searched for key=value, key: value and \"key\": \"value\" pairs, so a secret under another name, or in free text, isn't caught; Selected mode shares only what you've marked.")
+                Text("Values under these names are masked in everything an agent receives. Names ignore case, spaces, `_` and `-`, so `access_token` also covers `Access-Token`; a name of 5 or more characters also matches names ending with it (`token` covers `sessionToken`), shorter ones only whole names. Headers named like a key are masked too. In log messages and other text, only values after a listed name are masked: `name=value`, `name: value`, `\"name\": \"value\"`, `name => value`, `<name>value</name>`, multipart fields (their first line only), and query items in URLs. A secret with no name next to it, such as a bare token in a sentence, isn't caught, and an unquoted value ends at the first space, `,` or `;`. Selected mode shares only what you've marked.")
                     .font(.caption)
                     .foregroundColor(.secondary)
                 RuleList(title: "Header Names", names: $settings.rules.headerNames)
@@ -89,8 +97,11 @@ private extension AgentAccessSettingsView {
     }
 
     func copy(_ text: String) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
+        let concealed = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
+        let pasteboard = NSPasteboard.general
+        pasteboard.declareTypes([.string, concealed], owner: nil)
+        pasteboard.setString(text, forType: .string)
+        pasteboard.setString("", forType: concealed)
     }
 }
 
@@ -119,7 +130,8 @@ private struct RuleList: View {
                     Button {
                         names.removeAll { $0 == name }
                     } label: {
-                        Image(systemName: "minus.circle")
+                        Label("Remove \(name)", systemImage: "minus.circle")
+                            .labelStyle(.iconOnly)
                     }
                     .buttonStyle(.borderless)
                     .help("Remove \(name)")
@@ -127,21 +139,23 @@ private struct RuleList: View {
             }
             HStack {
                 TextField("Add a name", text: $newName)
+                    .accessibilityLabel("Add to \(title)")
                     .onSubmit(add)
                 Button("Add", action: add)
-                    .disabled(trimmedName.isEmpty)
+                    .disabled(AgentRedactor.normalisedKey(trimmedName).isEmpty)
             }
         }
     }
 
     private var trimmedName: String {
-        newName.trimmingCharacters(in: .whitespaces)
+        newName.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private func add() {
         let name = trimmedName
         newName = ""
-        guard !name.isEmpty, !names.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) else { return }
+        let normalised = AgentRedactor.normalisedKey(name)
+        guard !normalised.isEmpty, !names.contains(where: { AgentRedactor.normalisedKey($0) == normalised }) else { return }
         names.append(name)
     }
 }
