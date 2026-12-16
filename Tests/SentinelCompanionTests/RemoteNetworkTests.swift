@@ -63,8 +63,33 @@ struct RemoteNetworkTests {
 
         backlog.remove(100)
 
-        #expect(backlog.messages(for: .networkEntry(second), isDroppable: true) == [.droppedNetworkEntries(1), .networkEntry(second)])
+        #expect(backlog.messages(for: .networkEntry(second), isDroppable: true) == [.droppedEvents(1), .networkEntry(second)])
         #expect(backlog.messages(for: .networkEntry(first), isDroppable: true) == [.networkEntry(first)])
+    }
+
+    @Test("Left-out requests and messages are counted together")
+    func droppedBothKinds() {
+        var backlog = RemoteBacklog(limit: 100)
+        let next = RemoteLogMessage.sample()
+        backlog.add(100)
+
+        #expect(backlog.messages(for: .networkEntry(entry()), isDroppable: true).isEmpty)
+        #expect(backlog.messages(for: .logMessage(RemoteLogMessage.sample()), isDroppable: true).isEmpty)
+
+        backlog.remove(100)
+
+        #expect(backlog.messages(for: .logMessage(next), isDroppable: true) == [.droppedEvents(2), .logMessage(next)])
+    }
+
+    // MARK: - Messages
+
+    @Test("Each event the app records goes to the Mac as its own message")
+    func eventMessages() {
+        let request = entry()
+        let message = RemoteLogMessage.sample()
+
+        #expect(RemoteMessage(SentinelEvent.networkEntry(request)) == .networkEntry(request))
+        #expect(RemoteMessage(SentinelEvent.logMessage(message)) == .logMessage(message))
     }
 
     // MARK: - Recorder
@@ -162,6 +187,18 @@ struct RemoteNetworkTests {
         loopback.deviceConnection?.send(.networkEntry(request), isDroppable: true)
 
         #expect(try await loopback.macEvents.next() == .message(.networkEntry(request)))
+    }
+
+    @Test("Log messages reach the Mac over the connection")
+    func logMessageOverConnection() async throws {
+        let loopback = try RemoteLoopback()
+        try await loopback.start()
+        try await loopback.pair()
+        let message = RemoteLogMessage.sample(createdAt: Date(timeIntervalSinceReferenceDate: 0))
+
+        loopback.deviceConnection?.send(.logMessage(message), isDroppable: true)
+
+        #expect(try await loopback.macEvents.next() == .message(.logMessage(message)))
     }
 
     private func entry(bodySize: Int = 0) -> RemoteNetworkEntry {

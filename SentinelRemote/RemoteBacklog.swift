@@ -30,7 +30,7 @@ struct RemoteBacklog {
             return []
         }
         defer { droppedCount = 0 }
-        return droppedCount > 0 ? [RemoteMessage.droppedNetworkEntries(droppedCount), message] : [message]
+        return droppedCount > 0 ? [RemoteMessage.droppedEvents(droppedCount), message] : [message]
     }
 
     mutating func add(_ bytes: Int) {

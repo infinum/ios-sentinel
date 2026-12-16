@@ -52,16 +52,16 @@ struct CompanionDeviceTests {
     func droppedAndCleared() {
         let device = RemoteDevice(info: RemoteLoopback.device)
         device.handle(.networkEntry(entry()))
-        device.handle(.droppedNetworkEntries(2))
-        device.handle(.droppedNetworkEntries(3))
+        device.handle(.droppedEvents(2))
+        device.handle(.droppedEvents(3))
 
-        #expect(device.droppedNetworkEntryCount == 5)
+        #expect(device.droppedEventCount == 5)
         #expect(device.hosts == ["example.com"])
 
         device.clearTimeline()
 
         #expect(device.timeline.items.compactMap(\.request).isEmpty)
-        #expect(device.droppedNetworkEntryCount == 0)
+        #expect(device.droppedEventCount == 0)
         #expect(device.hosts.isEmpty)
     }
 

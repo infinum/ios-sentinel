@@ -11,7 +11,7 @@ import Foundation
 enum RemoteHandshake {
 
     /// Raised whenever the wire format changes in a way an older peer can't read.
-    static let protocolVersion = 1
+    static let protocolVersion = 2
 }
 
 /// The device's opening frame.

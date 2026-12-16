@@ -134,8 +134,8 @@ private extension SessionView {
         case .connected:
             EmptyView()
         }
-        if device.droppedNetworkEntryCount > 0 {
-            banner("\(device.droppedNetworkEntryCount) requests were left out because the connection fell behind.")
+        if device.droppedEventCount > 0 {
+            banner("\(device.droppedEventCount) requests and messages were left out because the connection fell behind.")
         }
         if device.timeline.isPaused, !device.timeline.pendingItems.isEmpty {
             HStack {

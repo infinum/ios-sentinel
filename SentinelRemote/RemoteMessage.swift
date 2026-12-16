@@ -24,10 +24,26 @@ package enum RemoteMessage: Codable, Equatable {
     case mocks([RemoteMock])
     case mockSwitches(RemoteMockSwitches)
     case networkEntry(RemoteNetworkEntry)
-    /// Network entries left out because the connection fell behind.
-    case droppedNetworkEntries(Int)
+    case logMessage(RemoteLogMessage)
+    /// Requests and messages left out because the connection fell behind.
+    case droppedEvents(Int)
 
     // MARK: Mac to device
 
     case mockCommand(RemoteMockCommand)
+}
+
+// MARK: - Events
+
+package extension RemoteMessage {
+
+    /// The message that carries what the app did to the Mac.
+    init(_ event: SentinelEvent) {
+        switch event {
+        case .networkEntry(let entry):
+            self = RemoteMessage.networkEntry(entry)
+        case .logMessage(let message):
+            self = RemoteMessage.logMessage(message)
+        }
+    }
 }

@@ -27,8 +27,8 @@ final class RemoteDevice: ObservableObject, Identifiable {
     @Published private(set) var state = State.disconnected("Not connected yet.", canReconnect: true)
     /// What the app did, oldest first.
     @Published private(set) var timeline = TimelineBuffer()
-    /// Requests the device left out because the connection fell behind.
-    @Published private(set) var droppedNetworkEntryCount = 0
+    /// Requests and messages the device left out because the connection fell behind.
+    @Published private(set) var droppedEventCount = 0
     /// The hosts of the requests since the timeline was last cleared, lowercased, for the host filter.
     @Published private(set) var hosts: Set<String> = []
     private(set) lazy var mockStore = RemoteAPIMockStore { [weak self] command in
@@ -91,8 +91,8 @@ extension RemoteDevice {
             mockStore.apply(switches)
         case .networkEntry(let entry):
             record(entry)
-        case .droppedNetworkEntries(let count):
-            droppedNetworkEntryCount += count
+        case .droppedEvents(let count):
+            droppedEventCount += count
         default:
             break
         }
@@ -100,7 +100,7 @@ extension RemoteDevice {
 
     func clearTimeline() {
         timeline.clear()
-        droppedNetworkEntryCount = 0
+        droppedEventCount = 0
         hosts = []
     }
 

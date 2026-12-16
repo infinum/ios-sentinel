@@ -39,3 +39,26 @@ extension RemoteNetworkEntry {
         )
     }
 }
+
+extension RemoteLogMessage {
+
+    /// An `info` message from the `app` label, unless told otherwise.
+    static func sample(
+        createdAt: Date = Date(),
+        level: RemoteLogMessage.Level = RemoteLogMessage.Level.info,
+        label: String = "app",
+        text: String = "Signed in",
+        metadata: [String: String] = [:]
+    ) -> RemoteLogMessage {
+        RemoteLogMessage(
+            createdAt: createdAt,
+            level: level,
+            label: label,
+            text: text,
+            metadata: metadata,
+            file: "Session.swift",
+            function: "signIn()",
+            line: 42
+        )
+    }
+}
