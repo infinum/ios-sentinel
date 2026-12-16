@@ -7214,10 +7214,21 @@ git commit -m "Document sharing Sentinel Companion's requests, log messages and 
 15. **"The next free port" is bounded to 47654–47663.** Past those, the server fails with "Ports 47654 to 47663 are in use." and the mode goes back to Off, as the design says for no free port.
 16. **The mask says "1 character" for a single character**, "N characters" otherwise.
 17. **`AgentMenu` opens Settings with `SettingsLink` on macOS 14 and `showSettingsWindow:` on 13**, as the kit still supports macOS 13; the app itself is macOS 15, so only the first runs in practice.
+18. **`AgentHTTPRequest.mcpRequest` uses `HTTPRequest(method:headerFields:body:path:)`**, not a dictionary the server merges itself. The SDK recommends it for adapters: it merges names case-insensitively and keeps the lines, so its validators can refuse a repeated single-valued header such as `MCP-Protocol-Version`. The plan's own merge kept `content-type` and `Content-Type` apart and hid repeats.
+19. **The request parser is stricter than Task 10's code**, as it faces anything that can reach localhost, browsers included:
+    - only origin-form targets (`/mcp`); an absolute-form or `*` target is 400;
+    - the version is exactly `HTTP/1.1` or `HTTP/1.0`, the method and header names are tokens (so obs-fold lines and `Content-Length : 2` are 400), and header values may hold no control character but a tab;
+    - a head ended by bare LFs is 400 rather than waiting for a CRLF that never comes;
+    - `Host`, `Authorization` or `Mcp-Session-Id` sent twice is 400, as is HTTP/1.1 without `Host`;
+    - `Content-Length` is digits only, and repeated lengths must agree (RFC 9112 §6.3); `Transfer-Encoding` is 501 even with a `Content-Length`;
+    - the 431 fires only once the head can no longer fit in 32 KB, not up to 3 bytes early.
+20. **The response head is sanitised and the token check hashes.** `AgentHTTP.head(of:contentLength:)` leaves out a header whose name isn't a token or whose value has a control character, and gives no `Content-Length` for 1xx, 204 and 304. `isAuthorized` refuses an empty token and compares SHA-256 digests (CryptoKit) in constant time, so the token's length doesn't show in the timing either.
 
 ### What was checked in the SDK
 
 Read at tag `1.0.0` on raw.githubusercontent.com, through summaries of the files rather than the files themselves: `Package.swift` (tools 6.2.3, macOS 15), `Server.swift` (`Server(name:version:instructions:...)` with capabilities derived from registrations when left `nil`, `start(transport:)`, `stop()`, `addTool(_:handler:)` with a `@Sendable ([String: Value], HandlerContext) async throws -> CallTool.Result` handler; an `MCPError` thrown by a handler becomes a JSON-RPC error, any other error an error result), `Tool` and `CallTool.Result` (`.text`, `.error`, `content`, `isError`), `Value` and its accessors, `MCPError.invalidParams`, `InMemoryTransport.makePair()`, `Client` (`connect`, `listTools`, `callTool(name:arguments:)`, `disconnect`), `HTTPRequest`/`HTTPResponse` and `HTTPResponse.Body` (`.empty`, `.data`, `.stream`), and `StatefulHTTPServerTransport` (one session per transport, `handleRequest(_:) async -> HTTPResponse`, default validators, SSE for POST, 202 for notifications, DELETE ends the session).
+
+Read in the checked-out sources during Task 10: `HTTPRequest` and `HTTPResponse` (and `HTTPResponse.Body`) are `Sendable`; `HTTPRequest` has `init(method:headers:body:path:)` and `init(method:headerFields:body:path:)`, and `value(forHeader:)`/`values(forHeader:)` match names case-insensitively; `StatefulHTTPServerTransport.defaultValidators` are `OriginValidator.localhost()` (421 for a non-loopback `Host`, 403 for a non-loopback `Origin`, a missing header passes, any port), `AcceptHeaderValidator(mode: .requiresEventStream)`, `ContentTypeValidator()`, `ProtocolVersionValidator()` and `SessionValidator()`.
 
 Not verified: the exact text of these files (the fetch tool won't reproduce whole files), whether the event stream of a POST ends once its response has been sent, `HTTPRequest`'s and `HTTPResponse`'s `Sendable` conformance, the `annotations:` array-literal form of `Tool`, and `Tool.Annotations` hint names `.readOnly` and `.destructive`. Each task that uses them says what to try if they don't compile or behave, under the SDK rule at the top.
 
@@ -7235,4 +7246,4 @@ Not verified: the exact text of these files (the fetch tool won't reproduce whol
 ### Expected test counts
 
 - `swift test`: 336 before, **394** after (6 known issues throughout): +12 redactor, +8 settings, +8 sharing (1 in `LiveBufferTests`), +18 facade reads, +12 mocks.
-- `SentinelCompanionAppTests`: **25** (1 SDK smoke, 10 tools, 10 HTTP, 4 server).
+- `SentinelCompanionAppTests`: **33** (1 SDK smoke, 10 tools, 18 HTTP, 4 server).
