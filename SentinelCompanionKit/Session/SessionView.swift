@@ -11,67 +11,59 @@ import Sentinel
 import SentinelRemote
 import SwiftUI
 
-/// One device's session: the timeline, the inspector and the toolbar that filters them.
+/// One device's session: the Network or the Logs view, and the toolbar that switches and filters them.
+///
+/// Each view's search, filters, selection and divider live here, so switching views doesn't reset them.
 struct SessionView: View {
+
+    enum Tab: Hashable {
+        case network
+        case logs
+    }
 
     @ObservedObject var device: RemoteDevice
     @ObservedObject var mockStore: RemoteAPIMockStore
     let waitingDeviceCount: Int
     let switchDevice: () -> Void
 
-    @State private var filter = TimelineFilter()
-    @State private var selectedID: TimelineItem.ID?
+    @State private var tab = Tab.network
+    @State private var networkFilter = TimelineFilter()
+    @State private var selectedRequestID: TimelineItem.ID?
+    @State private var networkFraction: CGFloat = 0.5
+    @State private var logFilter = LogFilter()
+    @State private var selectedMessageID: RemoteLogMessage.ID?
+    @State private var logsFraction: CGFloat = 0.5
     @State private var editor: APIMockEditorRoute?
     @State private var isShowingMocks = false
-    @State private var timelineFraction: CGFloat = 0.5
 
     var body: some View {
-        let visibleItems = filteredItems
         VStack(spacing: 0) {
             banners
-            HStack(spacing: 0) {
-                ResizableSplit(
-                    fraction: $timelineFraction,
-                    minLeadingWidth: 320,
-                    minTrailingWidth: 280
-                ) {
-                    TimelineTable(
-                        items: visibleItems,
-                        selection: $selectedID,
-                        // A selection the filters hide isn't being read, so it doesn't hold the timeline still.
-                        followsNewest: !device.timeline.isPaused && !visibleItems.contains { $0.id == selectedID }
-                    )
-                    .overlay {
-                        if filter.isActive, visibleItems.isEmpty, !device.timeline.items.isEmpty {
-                            Text("No requests match the filters.")
-                                .foregroundColor(.secondary)
-                        }
-                    }
-                    .padding(.bottom, 12)
-                } trailing: {
-                    inspector
-                }
-                if let editor {
-                    Divider()
-                    MockSidePanel(route: editor, store: mockStore) {
-                        self.editor = nil
-                    }
-                    .transition(.move(edge: .trailing))
-                }
-            }
-            .animation(.default, value: editor?.id)
-        }
-        .onChange(of: selectedItem == nil) { isGone in
-            // The selected request was trimmed off or cleared.
-            if isGone, selectedID != nil {
-                selectedID = nil
+            switch tab {
+            case .network:
+                NetworkView(
+                    device: device,
+                    mockStore: mockStore,
+                    filter: networkFilter,
+                    selectedID: $selectedRequestID,
+                    fraction: $networkFraction,
+                    editor: $editor
+                )
+            case .logs:
+                LogsView(
+                    device: device,
+                    filter: logFilter,
+                    selectedID: $selectedMessageID,
+                    fraction: $logsFraction
+                )
             }
         }
+        .background(tabShortcuts)
         .navigationTitle(device.info.appName)
         .searchable(
-            text: $filter.searchText,
+            text: searchText,
             placement: .toolbar,
-            prompt: "URL, method or status"
+            prompt: searchPrompt
         )
         .toolbar {
             ToolbarItem(placement: .navigation) {
@@ -81,28 +73,34 @@ struct SessionView: View {
                     switchDevice: switchDevice
                 )
             }
+            ToolbarItem(placement: .principal) {
+                tabPicker
+            }
             ToolbarItemGroup(placement: .primaryAction) {
                 Toggle(isOn: pausedBinding) {
-                    if device.timeline.isPaused {
+                    if device.isPaused {
                         Label("Resume", systemImage: "play.fill")
                     } else {
                         Label("Pause", systemImage: "pause.fill")
                     }
                 }
-                .help("Stop the timeline from moving while you read it.")
-                Toggle("Errors", isOn: $filter.showsErrorsOnly)
-                    .toggleStyle(.button)
-                Toggle("Mocked", isOn: $filter.showsMockedOnly)
-                    .toggleStyle(.button)
-                hostPicker
+                .help("Stop both views from moving while you read them.")
+                switch tab {
+                case .network:
+                    Toggle("Errors", isOn: $networkFilter.showsErrorsOnly)
+                        .toggleStyle(.button)
+                    Toggle("Mocked", isOn: $networkFilter.showsMockedOnly)
+                        .toggleStyle(.button)
+                    hostPicker
+                case .logs:
+                    levelPicker
+                }
                 Button {
-                    selectedID = nil
-                    filter.host = nil
-                    device.clearTimeline()
+                    clearShownView()
                 } label: {
                     Label("Clear", systemImage: "trash")
                 }
-                .disabled(device.timeline.items.isEmpty && device.timeline.pendingItems.isEmpty)
+                .disabled(isShownViewEmpty)
                 Button {
                     isShowingMocks.toggle()
                 } label: {
@@ -112,6 +110,8 @@ struct SessionView: View {
                 .popover(isPresented: $isShowingMocks, arrowEdge: .bottom) {
                     MocksPopover(store: mockStore) { route in
                         isShowingMocks = false
+                        // The mock panel is part of the Network view.
+                        tab = .network
                         editor = route
                     }
                 }
@@ -137,9 +137,9 @@ private extension SessionView {
         if device.droppedEventCount > 0 {
             banner("\(device.droppedEventCount) requests and messages were left out because the connection fell behind.")
         }
-        if device.timeline.isPaused, !device.timeline.pendingItems.isEmpty {
+        if device.isPaused, pendingCount > 0 {
             HStack {
-                Text("↓ \(device.timeline.pendingItems.count) new")
+                Text("↓ \(pendingCount) new")
                 Spacer()
                 Button("Resume") {
                     device.setPaused(false)
@@ -152,27 +152,32 @@ private extension SessionView {
         }
     }
 
-    @ViewBuilder
-    var inspector: some View {
-        if let item = selectedItem {
-            switch item {
-            case .request(let entry):
-                RequestInspector(
-                    entry: entry,
-                    canMock: mockStore.isEditable,
-                    mockResponse: {
-                        editor = APIMockEditorRoute(
-                            mode: APIMockEditorRoute.Mode.create,
-                            draft: APIMockDraft(response: entry)
-                        )
-                    }
-                )
-            }
-        } else {
-            Text(device.timeline.items.isEmpty ? "Requests the app makes show up here." : "Select a request.")
-                .foregroundColor(.secondary)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+    var tabPicker: some View {
+        Picker("View", selection: $tab) {
+            Text("Network").tag(Tab.network)
+            Text("Logs").tag(Tab.logs)
         }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .help("Network (⌘1) or Logs (⌘2)")
+    }
+
+    /// ⌘1 and ⌘2. A segmented picker can't take keyboard shortcuts, so these buttons, which can't be seen or
+    /// clicked, do.
+    var tabShortcuts: some View {
+        ZStack {
+            Button("Network") {
+                tab = .network
+            }
+            .keyboardShortcut("1", modifiers: .command)
+            Button("Logs") {
+                tab = .logs
+            }
+            .keyboardShortcut("2", modifiers: .command)
+        }
+        .opacity(0)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     var mocksTitle: String {
@@ -181,7 +186,7 @@ private extension SessionView {
     }
 
     var hostPicker: some View {
-        Picker("Host", selection: $filter.host) {
+        Picker("Host", selection: $networkFilter.host) {
             Text("All Hosts").tag(String?.none)
             ForEach(device.hosts.sorted(), id: \.self) { host in
                 Text(host).tag(String?.some(host))
@@ -189,6 +194,16 @@ private extension SessionView {
         }
         .pickerStyle(.menu)
         .frame(maxWidth: 200)
+    }
+
+    var levelPicker: some View {
+        Picker("Level", selection: $logFilter.threshold) {
+            ForEach(LogFilter.Threshold.allCases, id: \.self) { threshold in
+                Text(threshold.title).tag(threshold)
+            }
+        }
+        .pickerStyle(.menu)
+        .frame(maxWidth: 160)
     }
 
     func banner(_ message: String) -> some View {
@@ -199,19 +214,64 @@ private extension SessionView {
             .padding(.vertical, 6)
             .background(Color.orange.opacity(0.15))
     }
+}
 
-    var selectedItem: TimelineItem? {
-        guard let selectedID else { return nil }
-        return device.timeline.items.first { $0.id == selectedID }
+// MARK: - Shown view
+
+private extension SessionView {
+
+    var searchText: Binding<String> {
+        switch tab {
+        case .network:
+            return $networkFilter.searchText
+        case .logs:
+            return $logFilter.searchText
+        }
     }
 
-    var filteredItems: [TimelineItem] {
-        device.timeline.items.filter(filter.matches)
+    var searchPrompt: String {
+        switch tab {
+        case .network:
+            return "URL, method or status"
+        case .logs:
+            return "Message or label"
+        }
+    }
+
+    /// What the shown view has waiting while paused.
+    var pendingCount: Int {
+        switch tab {
+        case .network:
+            return device.timeline.pendingItems.count
+        case .logs:
+            return device.logs.pendingItems.count
+        }
+    }
+
+    var isShownViewEmpty: Bool {
+        switch tab {
+        case .network:
+            return device.timeline.items.isEmpty && device.timeline.pendingItems.isEmpty
+        case .logs:
+            return device.logs.items.isEmpty && device.logs.pendingItems.isEmpty
+        }
+    }
+
+    func clearShownView() {
+        switch tab {
+        case .network:
+            selectedRequestID = nil
+            networkFilter.host = nil
+            device.clearTimeline()
+        case .logs:
+            selectedMessageID = nil
+            device.clearLogs()
+        }
     }
 
     var pausedBinding: Binding<Bool> {
         Binding(
-            get: { device.timeline.isPaused },
+            get: { device.isPaused },
             set: { device.setPaused($0) }
         )
     }
