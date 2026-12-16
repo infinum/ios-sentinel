@@ -23,6 +23,7 @@ struct SessionView: View {
 
     @ObservedObject var device: RemoteDevice
     @ObservedObject var mockStore: RemoteAPIMockStore
+    @ObservedObject var agentSettings: AgentAccessSettings
     let waitingDeviceCount: Int
     let switchDevice: () -> Void
 
@@ -47,14 +48,16 @@ struct SessionView: View {
                     filter: networkFilter,
                     selectedID: $selectedRequestID,
                     fraction: $networkFraction,
-                    editor: $editor
+                    editor: $editor,
+                    sharing: requestSharing
                 )
             case .logs:
                 LogsView(
                     device: device,
                     filter: logFilter,
                     selectedID: $selectedMessageID,
-                    fraction: $logsFraction
+                    fraction: $logsFraction,
+                    sharing: messageSharing
                 )
             }
         }
@@ -115,6 +118,7 @@ struct SessionView: View {
                         editor = route
                     }
                 }
+                AgentMenu(settings: agentSettings)
             }
         }
     }
@@ -273,6 +277,30 @@ private extension SessionView {
         Binding(
             get: { device.isPaused },
             set: { device.setPaused($0) }
+        )
+    }
+
+    /// The Network view's share controls, in the Selected sharing mode.
+    var requestSharing: RowSharing? {
+        guard agentSettings.mode == .selected else { return nil }
+        let device = device
+        let filter = networkFilter
+        return RowSharing(
+            sharedIDs: device.sharedRequestIDs,
+            setShared: { device.setShared($0, requests: $1) },
+            shareAllVisible: { device.shareVisibleRequests(matching: filter) }
+        )
+    }
+
+    /// The Logs view's share controls, in the Selected sharing mode.
+    var messageSharing: RowSharing? {
+        guard agentSettings.mode == .selected else { return nil }
+        let device = device
+        let filter = logFilter
+        return RowSharing(
+            sharedIDs: device.sharedMessageIDs,
+            setShared: { device.setShared($0, messages: $1) },
+            shareAllVisible: { device.shareVisibleMessages(matching: filter) }
         )
     }
 }

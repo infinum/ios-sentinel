@@ -15,12 +15,19 @@ import SwiftUI
 /// the view, so a window that is closed and opened again carries on where it was.
 public struct SentinelCompanionView: View {
 
-    public init() {}
+    private let agentSettings: AgentAccessSettings
+
+    /// - Parameter agentSettings: What AI agents may see through the app's MCP server. The toolbar's Agent
+    ///   menu and the tables' share column change it.
+    public init(agentSettings: AgentAccessSettings) {
+        self.agentSettings = agentSettings
+    }
 
     public var body: some View {
         CompanionWindow(
             model: CompanionWindowModel.shared,
-            server: CompanionWindowModel.shared.server
+            server: CompanionWindowModel.shared.server,
+            agentSettings: agentSettings
         )
     }
 }
@@ -31,6 +38,7 @@ private struct CompanionWindow: View {
 
     @ObservedObject var model: CompanionWindowModel
     @ObservedObject var server: RemoteDeviceServer
+    let agentSettings: AgentAccessSettings
 
     var body: some View {
         Group {
@@ -38,6 +46,7 @@ private struct CompanionWindow: View {
                 SessionView(
                     device: device,
                     mockStore: device.mockStore,
+                    agentSettings: agentSettings,
                     waitingDeviceCount: waitingDeviceCount,
                     switchDevice: model.chooseDevice
                 )

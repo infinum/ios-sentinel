@@ -16,7 +16,7 @@ struct SentinelCompanionApp: App {
     var body: some Scene {
         // A single window, as the app shows one device at a time.
         Window("Sentinel Companion", id: "main") {
-            SentinelCompanionView()
+            SentinelCompanionView(agentSettings: appDelegate.agentSettings)
                 .frame(minWidth: 860, minHeight: 520)
         }
     }
@@ -24,7 +24,11 @@ struct SentinelCompanionApp: App {
 
 // MARK: - App delegate
 
+@MainActor
 private final class AppDelegate: NSObject, NSApplicationDelegate {
+
+    /// What AI agents may see, shared by the window and the settings.
+    let agentSettings = AgentAccessSettings()
 
     /// Devices stay connected with the window closed; the Dock icon or the Window menu opens it again.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

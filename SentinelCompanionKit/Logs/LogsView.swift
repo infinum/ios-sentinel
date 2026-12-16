@@ -18,6 +18,8 @@ struct LogsView: View {
     let filter: LogFilter
     @Binding var selectedID: RemoteLogMessage.ID?
     @Binding var fraction: CGFloat
+    /// The share column and context menu, in the Selected sharing mode.
+    let sharing: RowSharing?
 
     var body: some View {
         let visibleMessages = device.logs.items.filter(filter.matches)
@@ -30,7 +32,8 @@ struct LogsView: View {
                 messages: visibleMessages,
                 selection: $selectedID,
                 // A selection the filters hide isn't being read, so it doesn't hold the table still.
-                followsNewest: !device.logs.isPaused && !visibleMessages.contains { $0.id == selectedID }
+                followsNewest: !device.logs.isPaused && !visibleMessages.contains { $0.id == selectedID },
+                sharing: sharing
             )
             .overlay {
                 if filter.isActive, visibleMessages.isEmpty, !device.logs.items.isEmpty {

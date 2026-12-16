@@ -21,6 +21,8 @@ struct NetworkView: View {
     @Binding var selectedID: TimelineItem.ID?
     @Binding var fraction: CGFloat
     @Binding var editor: APIMockEditorRoute?
+    /// The share column and context menu, in the Selected sharing mode.
+    let sharing: RowSharing?
 
     var body: some View {
         let visibleItems = device.timeline.items.filter(filter.matches)
@@ -34,7 +36,8 @@ struct NetworkView: View {
                     items: visibleItems,
                     selection: $selectedID,
                     // A selection the filters hide isn't being read, so it doesn't hold the timeline still.
-                    followsNewest: !device.timeline.isPaused && !visibleItems.contains { $0.id == selectedID }
+                    followsNewest: !device.timeline.isPaused && !visibleItems.contains { $0.id == selectedID },
+                    sharing: sharing
                 )
                 .overlay {
                     if filter.isActive, visibleItems.isEmpty, !device.timeline.items.isEmpty {
