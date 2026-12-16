@@ -8,7 +8,7 @@
 import Foundation
 import Sentinel
 
-/// One row of a device's timeline. The logs plan adds a case for log messages.
+/// One row of a device's timeline. Log messages have a view of their own, so they aren't rows here.
 enum TimelineItem: Identifiable, Equatable {
 
     case request(RemoteNetworkEntry)

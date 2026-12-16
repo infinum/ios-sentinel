@@ -65,6 +65,90 @@ struct CompanionDeviceTests {
         #expect(device.hosts.isEmpty)
     }
 
+    // MARK: - Logs
+
+    @Test("Log messages are kept in the order they arrive, apart from the requests")
+    func recordsMessages() {
+        let device = RemoteDevice(info: RemoteLoopback.device)
+        let first = RemoteLogMessage.sample(text: "First")
+        let second = RemoteLogMessage.sample(text: "Second")
+
+        device.handle(.logMessage(first))
+        device.handle(.networkEntry(entry()))
+        device.handle(.logMessage(second))
+
+        #expect(device.logs.items == [first, second])
+        #expect(device.timeline.items.count == 1)
+    }
+
+    @Test("A message a reconnecting device sends again isn't listed twice")
+    func messageSentAgain() {
+        let device = RemoteDevice(info: RemoteLoopback.device)
+        let message = RemoteLogMessage.sample()
+
+        device.handle(.logMessage(message))
+        device.handle(.logMessage(message))
+
+        #expect(device.logs.items == [message])
+    }
+
+    @Test("Only the latest messages are kept")
+    func logCap() {
+        let device = RemoteDevice(info: RemoteLoopback.device)
+        let first = RemoteLogMessage.sample()
+        device.handle(.logMessage(first))
+
+        for _ in 0..<RemoteDevice.maximumLogCount {
+            device.handle(.logMessage(RemoteLogMessage.sample()))
+        }
+
+        #expect(device.logs.items.count == RemoteDevice.maximumLogCount)
+        #expect(!device.logs.items.contains(first))
+    }
+
+    @Test("Clearing the logs leaves the requests, and clearing the timeline leaves the messages")
+    func clearing() {
+        let device = RemoteDevice(info: RemoteLoopback.device)
+        let message = RemoteLogMessage.sample()
+        device.handle(.networkEntry(entry()))
+        device.handle(.logMessage(RemoteLogMessage.sample()))
+        device.handle(.droppedEvents(4))
+
+        device.clearLogs()
+
+        #expect(device.logs.items.isEmpty)
+        #expect(device.timeline.items.count == 1)
+        #expect(device.droppedEventCount == 0)
+
+        device.handle(.logMessage(message))
+        device.clearTimeline()
+
+        #expect(device.timeline.items.isEmpty)
+        #expect(device.logs.items == [message])
+    }
+
+    @Test("Pausing holds back new requests and new messages alike")
+    func pausesBoth() {
+        let device = RemoteDevice(info: RemoteLoopback.device)
+        let message = RemoteLogMessage.sample()
+
+        device.setPaused(true)
+        device.handle(.networkEntry(entry()))
+        device.handle(.logMessage(message))
+
+        #expect(device.isPaused)
+        #expect(device.timeline.items.isEmpty)
+        #expect(device.timeline.pendingItems.count == 1)
+        #expect(device.logs.items.isEmpty)
+        #expect(device.logs.pendingItems == [message])
+
+        device.setPaused(false)
+
+        #expect(!device.isPaused)
+        #expect(device.timeline.items.count == 1)
+        #expect(device.logs.items == [message])
+    }
+
     @Test("Mocks can be changed only while the device is connected")
     func editableWhileConnected() {
         let device = RemoteDevice(info: RemoteLoopback.device)

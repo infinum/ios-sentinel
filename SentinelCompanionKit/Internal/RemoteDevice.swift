@@ -24,12 +24,16 @@ final class RemoteDevice: ObservableObject, Identifiable {
 
     /// The Mac keeps this many requests per device, dropping the oldest.
     static let maximumTimelineCount = 2000
+    /// Apps log messages faster than they make requests, so more of them are kept.
+    static let maximumLogCount = 5000
 
     let id: String
     @Published private(set) var info: RemoteDeviceInfo
     @Published private(set) var state = State.disconnected("Not connected yet.", canReconnect: true)
     /// The requests the app made, oldest first.
     @Published private(set) var timeline = LiveBuffer<TimelineItem>(maximumCount: RemoteDevice.maximumTimelineCount)
+    /// The messages the app logged, oldest first.
+    @Published private(set) var logs = LiveBuffer<RemoteLogMessage>(maximumCount: RemoteDevice.maximumLogCount)
     /// Requests and messages the device left out because the connection fell behind.
     @Published private(set) var droppedEventCount = 0
     /// The hosts of the requests since the timeline was last cleared, lowercased, for the host filter.
@@ -94,6 +98,10 @@ extension RemoteDevice {
             mockStore.apply(switches)
         case .networkEntry(let entry):
             record(entry)
+        case .logMessage(let message):
+            // A reconnecting device sends its kept messages again, with the same IDs, so they replace rather
+            // than repeat.
+            logs.add(message)
         case .droppedEvents(let count):
             droppedEventCount += count
         default:
@@ -101,14 +109,27 @@ extension RemoteDevice {
         }
     }
 
+    /// Empties the Network view. The left-out count goes with it, as the banner is shown in both views.
     func clearTimeline() {
         timeline.clear()
         droppedEventCount = 0
         hosts = []
     }
 
+    /// Empties the Logs view, and the left-out count like ``clearTimeline()``.
+    func clearLogs() {
+        logs.clear()
+        droppedEventCount = 0
+    }
+
+    var isPaused: Bool {
+        timeline.isPaused
+    }
+
+    /// Pauses both views, as the device keeps sending to both.
     func setPaused(_ isPaused: Bool) {
         timeline.setPaused(isPaused)
+        logs.setPaused(isPaused)
     }
 }
 
