@@ -37,10 +37,13 @@ final class AgentKeychainTokenStore: AgentTokenStore {
     }
 
     func saveToken(_ token: String) {
-        removeToken()
-        var item = query
-        item[kSecValueData as String] = Data(token.utf8)
-        let status = SecItemAdd(item as CFDictionary, nil)
+        let data = Data(token.utf8)
+        var status = SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        if status == errSecItemNotFound {
+            var item = query
+            item[kSecValueData as String] = data
+            status = SecItemAdd(item as CFDictionary, nil)
+        }
         if status != errSecSuccess {
             NSLog("Sentinel Companion couldn't save the agent token: %d", status)
         }
@@ -50,6 +53,8 @@ final class AgentKeychainTokenStore: AgentTokenStore {
         SecItemDelete(query as CFDictionary)
     }
 
+    // No kSecAttrAccessible or data-protection keychain: that needs a signed, entitled binary and would break
+    // `swift test`. The file-based keychain defaults to when-unlocked.
     private var query: [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,

@@ -84,6 +84,12 @@ public extension AgentAccessSettings {
         return "http://127.0.0.1:\(port)/mcp"
     }
 
+}
+
+// MARK: - Token
+
+public extension AgentAccessSettings {
+
     /// A new token. Clients using the old one are refused from their next request.
     func regenerateToken() {
         let token = Self.makeToken()
