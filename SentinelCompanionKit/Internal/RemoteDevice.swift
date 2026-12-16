@@ -22,11 +22,14 @@ final class RemoteDevice: ObservableObject, Identifiable {
         case disconnected(String, canReconnect: Bool)
     }
 
+    /// The Mac keeps this many requests per device, dropping the oldest.
+    static let maximumTimelineCount = 2000
+
     let id: String
     @Published private(set) var info: RemoteDeviceInfo
     @Published private(set) var state = State.disconnected("Not connected yet.", canReconnect: true)
-    /// What the app did, oldest first.
-    @Published private(set) var timeline = TimelineBuffer()
+    /// The requests the app made, oldest first.
+    @Published private(set) var timeline = LiveBuffer<TimelineItem>(maximumCount: RemoteDevice.maximumTimelineCount)
     /// Requests and messages the device left out because the connection fell behind.
     @Published private(set) var droppedEventCount = 0
     /// The hosts of the requests since the timeline was last cleared, lowercased, for the host filter.

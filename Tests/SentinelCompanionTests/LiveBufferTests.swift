@@ -1,5 +1,5 @@
 //
-//  TimelineBufferTests.swift
+//  LiveBufferTests.swift
 //  SentinelCompanionTests
 //
 //  Created by Nikola Simunko on 15.12.2026..
@@ -10,12 +10,12 @@ import Testing
 @testable import Sentinel
 @testable import SentinelCompanionKit
 
-@Suite("Timeline buffer")
-struct TimelineBufferTests {
+@Suite("Live buffer")
+struct LiveBufferTests {
 
     @Test("New items go at the end")
     func appends() {
-        var buffer = TimelineBuffer()
+        var buffer = LiveBuffer<TimelineItem>(maximumCount: 10)
         let first = TimelineItem.request(RemoteNetworkEntry.sample())
         let second = TimelineItem.request(RemoteNetworkEntry.sample())
 
@@ -27,7 +27,7 @@ struct TimelineBufferTests {
 
     @Test("A finished request replaces the one that started, in place")
     func replaces() {
-        var buffer = TimelineBuffer()
+        var buffer = LiveBuffer<TimelineItem>(maximumCount: 10)
         var started = RemoteNetworkEntry.sample(isCompleted: false)
         let other = TimelineItem.request(RemoteNetworkEntry.sample())
         buffer.add(TimelineItem.request(started))
@@ -42,7 +42,7 @@ struct TimelineBufferTests {
 
     @Test("Only the latest items are kept")
     func cap() {
-        var buffer = TimelineBuffer(maximumCount: 3)
+        var buffer = LiveBuffer<TimelineItem>(maximumCount: 3)
         let first = TimelineItem.request(RemoteNetworkEntry.sample())
         buffer.add(first)
 
@@ -56,7 +56,7 @@ struct TimelineBufferTests {
 
     @Test("While paused, new items wait and existing ones still finish; resuming adds the waiting ones")
     func paused() {
-        var buffer = TimelineBuffer()
+        var buffer = LiveBuffer<TimelineItem>(maximumCount: 10)
         var started = RemoteNetworkEntry.sample(isCompleted: false)
         buffer.add(TimelineItem.request(started))
         buffer.setPaused(true)
@@ -77,7 +77,7 @@ struct TimelineBufferTests {
 
     @Test("Clearing forgets the shown and the waiting items")
     func clear() {
-        var buffer = TimelineBuffer()
+        var buffer = LiveBuffer<TimelineItem>(maximumCount: 10)
         buffer.add(TimelineItem.request(RemoteNetworkEntry.sample()))
         buffer.setPaused(true)
         buffer.add(TimelineItem.request(RemoteNetworkEntry.sample()))
@@ -87,5 +87,34 @@ struct TimelineBufferTests {
         #expect(buffer.items.isEmpty)
         #expect(buffer.pendingItems.isEmpty)
         #expect(buffer.isPaused)
+    }
+
+    @Test("Log messages are kept in order, the latest within the cap")
+    func messages() {
+        var buffer = LiveBuffer<RemoteLogMessage>(maximumCount: 2)
+        let first = RemoteLogMessage.sample(text: "First")
+        let second = RemoteLogMessage.sample(text: "Second")
+        let third = RemoteLogMessage.sample(text: "Third")
+
+        buffer.add(first)
+        buffer.add(second)
+        buffer.add(third)
+
+        #expect(buffer.items == [second, third])
+    }
+
+    @Test("An item that was trimmed off comes back as a new one")
+    func trimmedComesBack() {
+        var buffer = LiveBuffer<RemoteLogMessage>(maximumCount: 2)
+        let first = RemoteLogMessage.sample(text: "First")
+        let second = RemoteLogMessage.sample(text: "Second")
+        let third = RemoteLogMessage.sample(text: "Third")
+        buffer.add(first)
+        buffer.add(second)
+        buffer.add(third)
+
+        buffer.add(first)
+
+        #expect(buffer.items == [third, first])
     }
 }

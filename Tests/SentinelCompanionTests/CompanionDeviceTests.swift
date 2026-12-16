@@ -40,11 +40,11 @@ struct CompanionDeviceTests {
         let first = entry()
         device.handle(.networkEntry(first))
 
-        for _ in 0..<TimelineBuffer.defaultMaximumCount {
+        for _ in 0..<RemoteDevice.maximumTimelineCount {
             device.handle(.networkEntry(entry()))
         }
 
-        #expect(device.timeline.items.compactMap(\.request).count == TimelineBuffer.defaultMaximumCount)
+        #expect(device.timeline.items.compactMap(\.request).count == RemoteDevice.maximumTimelineCount)
         #expect(!device.timeline.items.compactMap(\.request).contains(first))
     }
 
