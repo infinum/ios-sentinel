@@ -38,8 +38,14 @@ final class RemoteDevice: ObservableObject, Identifiable {
     @Published private(set) var droppedEventCount = 0
     /// The hosts of the requests since the timeline was last cleared, lowercased, for the host filter.
     @Published private(set) var hosts: Set<String> = []
+    /// Requests marked to share with AI agents in the Selected mode. A mark lives as long as its request.
+    @Published private(set) var sharedRequestIDs: Set<UUID> = []
+    /// Log messages marked to share with AI agents in the Selected mode.
+    @Published private(set) var sharedMessageIDs: Set<UUID> = []
+    /// Takes mock commands in place of the connection, for tests and the demo device the app's tests use.
+    var mockCommandSink: ((RemoteMockCommand) -> Void)?
     private(set) lazy var mockStore = RemoteAPIMockStore { [weak self] command in
-        self?.connection?.send(RemoteMessage.mockCommand(command))
+        self?.send(command)
     }
 
     private var connection: RemoteConnection?
@@ -101,7 +107,7 @@ extension RemoteDevice {
         case .logMessage(let message):
             // A reconnecting device sends its kept messages again, with the same IDs, so they replace rather
             // than repeat.
-            logs.add(message)
+            forgetShared(messages: logs.add(message))
         case .droppedEvents(let count):
             droppedEventCount += count
         default:
@@ -114,12 +120,14 @@ extension RemoteDevice {
         timeline.clear()
         droppedEventCount = 0
         hosts = []
+        sharedRequestIDs = []
     }
 
     /// Empties the Logs view, and the left-out count like ``clearTimeline()``.
     func clearLogs() {
         logs.clear()
         droppedEventCount = 0
+        sharedMessageIDs = []
     }
 
     var isPaused: Bool {
@@ -128,22 +136,78 @@ extension RemoteDevice {
 
     /// Pauses both views, as the device keeps sending to both.
     func setPaused(_ isPaused: Bool) {
-        timeline.setPaused(isPaused)
-        logs.setPaused(isPaused)
+        forgetShared(requests: timeline.setPaused(isPaused))
+        forgetShared(messages: logs.setPaused(isPaused))
     }
 }
 
-// MARK: - Requests
+// MARK: - Sharing with agents
+
+extension RemoteDevice {
+
+    func setShared(_ isShared: Bool, requests ids: Set<UUID>) {
+        if isShared {
+            sharedRequestIDs.formUnion(ids)
+        } else {
+            sharedRequestIDs.subtract(ids)
+        }
+    }
+
+    func setShared(_ isShared: Bool, messages ids: Set<UUID>) {
+        if isShared {
+            sharedMessageIDs.formUnion(ids)
+        } else {
+            sharedMessageIDs.subtract(ids)
+        }
+    }
+
+    /// *Share All Visible* in the Network view: the requests the filters show.
+    func shareVisibleRequests(matching filter: TimelineFilter) {
+        setShared(true, requests: Set(timeline.items.filter(filter.matches).map(\.id)))
+    }
+
+    /// *Share All Visible* in the Logs view: the messages the filters show.
+    func shareVisibleMessages(matching filter: LogFilter) {
+        setShared(true, messages: Set(logs.items.filter(filter.matches).map(\.id)))
+    }
+
+    /// Drops every mark, as when another device is opened.
+    func clearSharing() {
+        sharedRequestIDs = []
+        sharedMessageIDs = []
+    }
+}
+
+// MARK: - Helpers
 
 private extension RemoteDevice {
 
     /// A device that reconnects sends its kept requests again; the buffer replaces them rather than listing
     /// them twice.
     func record(_ entry: RemoteNetworkEntry) {
-        timeline.add(TimelineItem.request(entry))
+        forgetShared(requests: timeline.add(TimelineItem.request(entry)))
         if let host = URLComponents(string: entry.url)?.host?.lowercased(), !hosts.contains(host) {
             hosts.insert(host)
         }
+    }
+
+    func send(_ command: RemoteMockCommand) {
+        if let mockCommandSink {
+            mockCommandSink(command)
+        } else {
+            connection?.send(RemoteMessage.mockCommand(command))
+        }
+    }
+
+    /// Drops the marks of entries the buffer trimmed off. Most trims touch no mark, which doesn't publish.
+    func forgetShared(requests ids: [UUID]) {
+        guard !sharedRequestIDs.isDisjoint(with: ids) else { return }
+        sharedRequestIDs.subtract(ids)
+    }
+
+    func forgetShared(messages ids: [UUID]) {
+        guard !sharedMessageIDs.isDisjoint(with: ids) else { return }
+        sharedMessageIDs.subtract(ids)
     }
 }
 

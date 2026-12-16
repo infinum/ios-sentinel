@@ -27,36 +27,44 @@ struct LiveBuffer<Item: Identifiable & Equatable>: Equatable {
         self.maximumCount = maximumCount
     }
 
-    mutating func add(_ item: Item) {
+    /// Adds or replaces the item, and returns the IDs of the items trimmed off to stay within the cap.
+    @discardableResult
+    mutating func add(_ item: Item) -> [Item.ID] {
         if ids.contains(item.id) {
             if let index = items.lastIndex(where: { $0.id == item.id }) {
                 items[index] = item
             } else if let index = pendingItems.lastIndex(where: { $0.id == item.id }) {
                 pendingItems[index] = item
             }
-        } else if isPaused {
-            ids.insert(item.id)
-            pendingItems.append(item)
-            for id in Self.trim(&pendingItems, to: maximumCount) {
-                ids.remove(id)
-            }
-        } else {
-            ids.insert(item.id)
-            items.append(item)
-            for id in Self.trim(&items, to: maximumCount) {
-                ids.remove(id)
-            }
+            return []
         }
-    }
-
-    mutating func setPaused(_ isPaused: Bool) {
-        self.isPaused = isPaused
-        guard !isPaused else { return }
-        items.append(contentsOf: pendingItems)
-        pendingItems = []
-        for id in Self.trim(&items, to: maximumCount) {
+        ids.insert(item.id)
+        let trimmed: [Item.ID]
+        if isPaused {
+            pendingItems.append(item)
+            trimmed = Self.trim(&pendingItems, to: maximumCount)
+        } else {
+            items.append(item)
+            trimmed = Self.trim(&items, to: maximumCount)
+        }
+        for id in trimmed {
             ids.remove(id)
         }
+        return trimmed
+    }
+
+    /// Resuming adds the waiting items; returns the IDs of the items that trimmed off.
+    @discardableResult
+    mutating func setPaused(_ isPaused: Bool) -> [Item.ID] {
+        self.isPaused = isPaused
+        guard !isPaused else { return [] }
+        items.append(contentsOf: pendingItems)
+        pendingItems = []
+        let trimmed = Self.trim(&items, to: maximumCount)
+        for id in trimmed {
+            ids.remove(id)
+        }
+        return trimmed
     }
 
     mutating func clear() {

@@ -23,8 +23,9 @@ final class RemoteDeviceServer: ObservableObject {
     }
 
     @Published private(set) var status = Status.starting
-    /// Every device that connected since launch, in the order they first did.
-    @Published private(set) var devices: [RemoteDevice] = []
+    /// Every device that connected since launch, in the order they first did. Only the server adds to it;
+    /// tests set it to open devices without connecting them.
+    @Published var devices: [RemoteDevice] = []
 
     private let macID: String
     private let macName: String

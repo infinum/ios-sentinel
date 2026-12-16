@@ -143,4 +143,21 @@ struct LiveBufferTests {
 
         #expect(buffer.items == [third, first])
     }
+
+    @Test("Trimming says which items it dropped, also while paused and on resuming")
+    func trimmedIDs() {
+        var buffer = LiveBuffer<RemoteLogMessage>(maximumCount: 2)
+        let first = RemoteLogMessage.sample(text: "First")
+        let second = RemoteLogMessage.sample(text: "Second")
+        let third = RemoteLogMessage.sample(text: "Third")
+        buffer.add(first)
+        buffer.add(second)
+
+        buffer.setPaused(true)
+        #expect(buffer.add(third).isEmpty)
+        #expect(buffer.add(RemoteLogMessage.sample(text: "Fourth")).isEmpty)
+        #expect(buffer.add(RemoteLogMessage.sample(text: "Fifth")) == [third.id])
+
+        #expect(buffer.setPaused(false) == [first.id, second.id])
+    }
 }

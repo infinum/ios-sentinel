@@ -37,6 +37,10 @@ extension CompanionWindowModel {
     }
 
     func open(_ device: RemoteDevice) {
+        // Marks are for the device being looked at; agents stop seeing what was marked on another one.
+        if let current = openDevice, current !== device {
+            current.clearSharing()
+        }
         openDeviceID = device.id
         isChoosingDevice = false
         hasOpenedDevice = true
