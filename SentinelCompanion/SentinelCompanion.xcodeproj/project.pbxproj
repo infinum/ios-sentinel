@@ -8,18 +8,35 @@
 
 /* Begin PBXBuildFile section */
 		5E1A0000000000000000000C /* SentinelCompanionKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5E1A0000000000000000000E /* SentinelCompanionKit */; };
+		5E1A00000000000000000017 /* MCP in Frameworks */ = {isa = PBXBuildFile; productRef = 5E1A00000000000000000016 /* MCP */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		5E1A0000000000000000001E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 5E1A00000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5E1A00000000000000000008;
+			remoteInfo = SentinelCompanion;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		5E1A00000000000000000005 /* SentinelCompanion.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SentinelCompanion.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5E1A00000000000000000006 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		5E1A00000000000000000007 /* SentinelCompanion.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SentinelCompanion.entitlements; sourceTree = "<group>"; };
+		5E1A00000000000000000019 /* SentinelCompanionAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SentinelCompanionAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		5E1A00000000000000000004 /* Sources */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Sources;
+			sourceTree = "<group>";
+		};
+		5E1A00000000000000000018 /* Tests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Tests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -30,6 +47,14 @@
 			buildActionMask = 2147483647;
 			files = (
 				5E1A0000000000000000000C /* SentinelCompanionKit in Frameworks */,
+				5E1A00000000000000000017 /* MCP in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5E1A0000000000000000001C /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -40,6 +65,7 @@
 			isa = PBXGroup;
 			children = (
 				5E1A00000000000000000004 /* Sources */,
+				5E1A00000000000000000018 /* Tests */,
 				5E1A00000000000000000006 /* Info.plist */,
 				5E1A00000000000000000007 /* SentinelCompanion.entitlements */,
 				5E1A00000000000000000003 /* Products */,
@@ -50,6 +76,7 @@
 			isa = PBXGroup;
 			children = (
 				5E1A00000000000000000005 /* SentinelCompanion.app */,
+				5E1A00000000000000000019 /* SentinelCompanionAppTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -75,10 +102,34 @@
 			name = SentinelCompanion;
 			packageProductDependencies = (
 				5E1A0000000000000000000E /* SentinelCompanionKit */,
+				5E1A00000000000000000016 /* MCP */,
 			);
 			productName = SentinelCompanion;
 			productReference = 5E1A00000000000000000005 /* SentinelCompanion.app */;
 			productType = "com.apple.product-type.application";
+		};
+		5E1A0000000000000000001A /* SentinelCompanionAppTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5E1A00000000000000000020 /* Build configuration list for PBXNativeTarget "SentinelCompanionAppTests" */;
+			buildPhases = (
+				5E1A0000000000000000001B /* Sources */,
+				5E1A0000000000000000001C /* Frameworks */,
+				5E1A0000000000000000001D /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				5E1A0000000000000000001F /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				5E1A00000000000000000018 /* Tests */,
+			);
+			name = SentinelCompanionAppTests;
+			packageProductDependencies = (
+			);
+			productName = SentinelCompanionAppTests;
+			productReference = 5E1A00000000000000000019 /* SentinelCompanionAppTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
 		};
 /* End PBXNativeTarget section */
 
@@ -94,6 +145,10 @@
 					5E1A00000000000000000008 = {
 						CreatedOnToolsVersion = 26.6;
 					};
+					5E1A0000000000000000001A = {
+						CreatedOnToolsVersion = 26.6;
+						TestTargetID = 5E1A00000000000000000008;
+					};
 				};
 			};
 			buildConfigurationList = 5E1A0000000000000000000F /* Build configuration list for PBXProject "SentinelCompanion" */;
@@ -107,6 +162,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				5E1A0000000000000000000D /* XCLocalSwiftPackageReference ".." */,
+				5E1A00000000000000000015 /* XCRemoteSwiftPackageReference "swift-sdk" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 5E1A00000000000000000003 /* Products */;
@@ -114,12 +170,20 @@
 			projectRoot = "";
 			targets = (
 				5E1A00000000000000000008 /* SentinelCompanion */,
+				5E1A0000000000000000001A /* SentinelCompanionAppTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		5E1A0000000000000000000B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5E1A0000000000000000001D /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -136,7 +200,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5E1A0000000000000000001B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		5E1A0000000000000000001F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5E1A00000000000000000008 /* SentinelCompanion */;
+			targetProxy = 5E1A0000000000000000001E /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		5E1A00000000000000000010 /* Debug */ = {
@@ -156,7 +235,7 @@
 					"DEBUG=1",
 					"$(inherited)",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = macosx;
@@ -176,7 +255,7 @@
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
-				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				SDKROOT = macosx;
 				SWIFT_COMPILATION_MODE = wholemodule;
@@ -204,7 +283,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.infinum.sentinel.companion;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 			};
 			name = Debug;
 		};
@@ -229,7 +308,39 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.infinum.sentinel.companion;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		5E1A00000000000000000021 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.infinum.sentinel.companion.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SentinelCompanion.app/Contents/MacOS/SentinelCompanion";
+			};
+			name = Debug;
+		};
+		5E1A00000000000000000022 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.infinum.sentinel.companion.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SentinelCompanion.app/Contents/MacOS/SentinelCompanion";
 			};
 			name = Release;
 		};
@@ -254,6 +365,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		5E1A00000000000000000020 /* Build configuration list for PBXNativeTarget "SentinelCompanionAppTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5E1A00000000000000000021 /* Debug */,
+				5E1A00000000000000000022 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -263,10 +383,26 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		5E1A00000000000000000015 /* XCRemoteSwiftPackageReference "swift-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/modelcontextprotocol/swift-sdk.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.0.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		5E1A0000000000000000000E /* SentinelCompanionKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = SentinelCompanionKit;
+		};
+		5E1A00000000000000000016 /* MCP */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5E1A00000000000000000015 /* XCRemoteSwiftPackageReference "swift-sdk" */;
+			productName = MCP;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
