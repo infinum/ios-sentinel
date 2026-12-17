@@ -42,7 +42,7 @@ public struct AgentAccessSettingsView: View {
                         Button("Regenerate") {
                             confirmsRegenerate = true
                         }
-                        .help("Clients using the current token are refused from their next request.")
+                        .help("Ends every agent session at once; agents need the new command to connect again.")
                         .confirmationDialog("Regenerate the token?", isPresented: $confirmsRegenerate) {
                             Button("Regenerate", role: .destructive, action: settings.regenerateToken)
                         } message: {

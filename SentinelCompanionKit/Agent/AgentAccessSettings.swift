@@ -90,7 +90,7 @@ public extension AgentAccessSettings {
 
 public extension AgentAccessSettings {
 
-    /// A new token. Clients using the old one are refused from their next request.
+    /// A new token. The server ends every session that used the old one at once.
     func regenerateToken() {
         let token = Self.makeToken()
         tokenStore.saveToken(token)
