@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		37A1F0032E9B000100C0FFEE /* Sentinel in Frameworks */ = {isa = PBXBuildFile; productRef = 37A1F0022E9B000100C0FFEE /* Sentinel */; };
 		37A1F0072E9B000100C0FFEE /* SentinelPulse in Frameworks */ = {isa = PBXBuildFile; productRef = 37A1F0062E9B000100C0FFEE /* SentinelPulse */; };
+		37A1F00B2E9B000100C0FFEE /* SentinelMacConnection in Frameworks */ = {isa = PBXBuildFile; productRef = 37A1F00C2E9B000100C0FFEE /* SentinelMacConnection */; };
 		37A1F0092E9B000100C0FFEE /* Pulse in Frameworks */ = {isa = PBXBuildFile; productRef = 37A1F0082E9B000100C0FFEE /* Pulse */; };
 		37A1F0052E9B000100C0FFEE /* Sentinel in Frameworks */ = {isa = PBXBuildFile; productRef = 37A1F0042E9B000100C0FFEE /* Sentinel */; };
 /* End PBXBuildFile section */
@@ -126,6 +127,7 @@
 			files = (
 				37A1F0032E9B000100C0FFEE /* Sentinel in Frameworks */,
 				37A1F0072E9B000100C0FFEE /* SentinelPulse in Frameworks */,
+				37A1F00B2E9B000100C0FFEE /* SentinelMacConnection in Frameworks */,
 				37A1F0092E9B000100C0FFEE /* Pulse in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -224,6 +226,7 @@
 			packageProductDependencies = (
 				37A1F0022E9B000100C0FFEE /* Sentinel */,
 				37A1F0062E9B000100C0FFEE /* SentinelPulse */,
+				37A1F00C2E9B000100C0FFEE /* SentinelMacConnection */,
 				37A1F0082E9B000100C0FFEE /* Pulse */,
 			);
 			productName = ToolBox;
@@ -798,6 +801,10 @@
 		37A1F0062E9B000100C0FFEE /* SentinelPulse */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = SentinelPulse;
+		};
+		37A1F00C2E9B000100C0FFEE /* SentinelMacConnection */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SentinelMacConnection;
 		};
 		37A1F0082E9B000100C0FFEE /* Pulse */ = {
 			isa = XCSwiftPackageProductDependency;

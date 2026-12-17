@@ -6,7 +6,7 @@ How you can set up Sentinel.
 
 ### SPM
 
-You can add Sentinel via SPM. All of the tools are part of the `Sentinel` product.
+You can add Sentinel via SPM. All of the tools are part of the `Sentinel` product, except `PulseTool`, which is in the `SentinelPulse` product, and `MacConnectionTool`, which is in the `SentinelMacConnection` product.
 
 ```
 https://github.com/infinum/ios-sentinel.git
@@ -247,6 +247,12 @@ The crash list can be searched by crash name, date or stack trace.
 ### PulseTool
 
 **PulseTool** shows the [Pulse](https://github.com/kean/Pulse) console with the app's logs and network requests. It is part of the separate `SentinelPulse` product, so add that product and `import SentinelPulse` to use it. The app also needs Pulse itself as a dependency, to log messages and network requests. The tool shows `LoggerStore.shared` unless a different store is passed in. The tool is available on iOS and works with Pulse 4 and 5. Pulse 5.2 and newer need iOS 18 to show the console, and 5.1 needs iOS 16, so apps that support older systems should pin Pulse 5.0 or 5.1, or use Pulse 4.
+
+### MacConnectionTool
+
+**MacConnectionTool** connects the app to Sentinel Companion, the Mac app in the repository's `SentinelCompanion` folder, which shows the requests and messages the app logs through Pulse live, the requests as a timeline and the messages in a Logs view, and controls its API mocks. The tool is in its own `SentinelMacConnection` product, so apps that don't use Sentinel Companion don't build it: add the product to the app's target next to `Sentinel`, and `import SentinelMacConnection` where Sentinel is configured. Switching on the connection in the tool lists the Macs found over Bonjour, on the same network or through peer-to-peer Wi-Fi; in the iOS Simulator, the Mac is reached on localhost. The first connection to a Mac pairs the two: both show a six-digit code, which the user confirms on the device and allows on the Mac. Later connections are made without asking, and everything sent between the two is encrypted. The app's Info.plist needs `NSLocalNetworkUsageDescription` and `_sentinel._tcp` under `NSBonjourServices`; nothing is searched for until the connection is switched on. The tool is available on iOS.
+
+Sentinel Companion can share the open device's requests, log messages and API mocks with an AI agent such as Claude Code, through an MCP server. The *Agent* menu in its toolbar switches sharing off, which is the default and stops the server, shares every request and message, or shares only the ones marked in a *Share* column. The server listens on `127.0.0.1` only, on a port from 47654 to 47663, and every request needs the token shown in its *Agent Access* settings, which also show the command that adds the server to Claude Code. The agent can change and delete only the mocks made on the device; mocks defined in the app's code can only be switched on or off. Values under sensitive header names and keys are masked before they reach the agent, and bodies are sent only when the agent asks for one. A secret with no listed name next to it isn't masked. Sentinel Companion needs macOS 15; the package still supports iOS 15 and macOS 13.
 
 ## Creating your own tools
 

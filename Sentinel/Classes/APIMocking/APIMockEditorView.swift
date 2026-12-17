@@ -8,9 +8,9 @@
 import SwiftUI
 
 /// What the mock editor sheet opens with.
-struct APIMockEditorRoute: Identifiable {
+package struct APIMockEditorRoute: Identifiable {
 
-    enum Mode {
+    package enum Mode {
         /// A new local mock, blank or copied from another mock.
         case create
         case editLocal
@@ -18,12 +18,17 @@ struct APIMockEditorRoute: Identifiable {
         case viewApp
     }
 
-    let id = UUID()
+    package let id = UUID()
     let mode: Mode
     let draft: APIMockDraft
+
+    package init(mode: Mode, draft: APIMockDraft) {
+        self.mode = mode
+        self.draft = draft
+    }
 }
 
-struct APIMockEditorView: View {
+package struct APIMockEditorView: View {
 
     private enum Field: Hashable {
         case name
@@ -33,8 +38,14 @@ struct APIMockEditorView: View {
         case statusCode
     }
 
-    @ObservedObject var store: APIMockStore
+    /// `false` while the mock can't be saved, as while Sentinel Companion is disconnected from the device.
+    let isEditable: Bool
+    let save: (APIMock) -> Void
+    let delete: (APIMock) -> Void
     let dismiss: () -> Void
+    /// Return saves and Escape cancels. Off where the editor isn't a sheet, as the keys would reach it from
+    /// anywhere in the window.
+    let usesDialogShortcuts: Bool
 
     @FocusState private var focusedField: Field?
     @State private var mode: APIMockEditorRoute.Mode
@@ -43,18 +54,24 @@ struct APIMockEditorView: View {
     @State private var isSharing = false
     @State private var shareItems: [Any] = []
 
-    init(
+    package init(
         route: APIMockEditorRoute,
-        store: APIMockStore,
-        dismiss: @escaping () -> Void
+        isEditable: Bool,
+        save: @escaping (APIMock) -> Void,
+        delete: @escaping (APIMock) -> Void,
+        dismiss: @escaping () -> Void,
+        usesDialogShortcuts: Bool = true
     ) {
-        self.store = store
+        self.isEditable = isEditable
+        self.save = save
+        self.delete = delete
         self.dismiss = dismiss
+        self.usesDialogShortcuts = usesDialogShortcuts
         _mode = State(initialValue: route.mode)
         _draft = State(initialValue: route.draft)
     }
 
-    var body: some View {
+    package var body: some View {
         #if os(iOS)
         NavigationView {
             form
@@ -94,15 +111,14 @@ struct APIMockEditorView: View {
             HStack {
                 Spacer()
                 Button(isReadOnly ? "Done" : "Cancel", action: dismiss)
-                    .keyboardShortcut(.cancelAction)
+                    .keyboardShortcut(usesDialogShortcuts ? KeyboardShortcut.cancelAction : nil)
                 if !isReadOnly {
                     saveButton
-                        .keyboardShortcut(.defaultAction)
+                        .keyboardShortcut(usesDialogShortcuts ? KeyboardShortcut.defaultAction : nil)
                 }
             }
             .padding(16)
         }
-        .frame(minWidth: 520, minHeight: 600)
         #endif
     }
 }
@@ -239,7 +255,7 @@ private extension APIMockEditorView {
             Alert(
                 title: Text("Delete “\(draft.trimmedName)”?"),
                 message: Text("This can't be undone."),
-                primaryButton: .destructive(Text("Delete"), action: delete),
+                primaryButton: .destructive(Text("Delete"), action: deleteMock),
                 secondaryButton: .cancel()
             )
         }
@@ -318,6 +334,7 @@ private extension APIMockEditorView {
                 Button("Delete mock", role: .destructive) {
                     isConfirmingDelete = true
                 }
+                .disabled(!isEditable)
             }
         case .viewApp:
             Section(footer: Text("Mocks the app ships with can't be changed. Duplicate one to edit a copy.")) {
@@ -341,10 +358,10 @@ private extension APIMockEditorView {
 
     var saveButton: some View {
         Button("Save") {
-            store.save(draft.makeMock())
+            save(draft.makeMock())
             dismiss()
         }
-        .disabled(!draft.canSave)
+        .disabled(!draft.canSave || !isEditable)
         .accessibilityIdentifier(AccessibilityIdentifier.apiMockingSaveButton)
     }
 }
@@ -353,8 +370,8 @@ private extension APIMockEditorView {
 
 private extension APIMockEditorView {
 
-    func delete() {
-        store.delete(draft.makeMock())
+    func deleteMock() {
+        delete(draft.makeMock())
         dismiss()
     }
 

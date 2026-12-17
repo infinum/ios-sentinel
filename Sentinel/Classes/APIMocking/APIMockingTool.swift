@@ -84,11 +84,19 @@ public extension APIMockingTool {
 
     #if os(macOS)
     func createContent(selection: Binding<String?>) -> any View {
-        APIMockingView(title: name)
+        APIMockingView(title: name, store: APIMockStore.shared)
     }
     #else
     var content: any View {
-        APIMockingView(title: name)
+        let store = APIMockStore.shared
+        return APIMockingView(
+            title: name,
+            store: store,
+            requestToasts: Binding(
+                get: { store.showsRequestToasts },
+                set: { store.setShowsRequestToasts($0) }
+            )
+        )
     }
     #endif
 }

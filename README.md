@@ -51,7 +51,7 @@ dependencies: [
 ]
 ```
 
-or add `https://github.com/infinum/ios-sentinel.git` in Xcode under *File › Add Package Dependencies…*. All of the tools are part of the `Sentinel` product.
+or add `https://github.com/infinum/ios-sentinel.git` in Xcode under *File › Add Package Dependencies…*. All of the tools are part of the `Sentinel` product, except `PulseTool`, which is in the `SentinelPulse` product, and `MacConnectionTool`, which is in the `SentinelMacConnection` product.
 
 CocoaPods is no longer supported; the last version published to CocoaPods is 2.3.0. See the [changelog](CHANGELOG.md) for what changed in 3.0.0 and in earlier versions.
 
@@ -466,6 +466,84 @@ The tool is available on iOS. `SentinelPulse` works with Pulse 4 and 5, but newe
 | 5.2 and newer | iOS 18 and newer |
 
 `from: "5.0.0"` resolves to the newest 5.x, so apps that support iOS 15 to 17 should pin an older Pulse, for example `.upToNextMinor(from: "5.0.0")` for iOS 15 or `.upToNextMinor(from: "5.1.0")` for iOS 16, or stay on Pulse 4.
+
+#### MacConnectionTool
+
+*MacConnectionTool* connects the app to *Sentinel Companion*, a Mac app that shows the app's network requests and log messages live and controls its API mocks. Sentinel Companion lives in `SentinelCompanion/` in this repository; open `SentinelCompanion/SentinelCompanion.xcodeproj` and run it.
+
+The tool is in its own product, so apps that don't use Sentinel Companion don't build it. Add `SentinelMacConnection` to the app's target next to `Sentinel`, and `import SentinelMacConnection` where Sentinel is configured.
+
+```swift
+let configuration = Sentinel.Configuration(
+    trigger: Triggers.shake,
+    tools: [
+        apiMockingTool,
+        PulseTool(),
+        MacConnectionTool()
+    ]
+)
+```
+
+Switch on *Connect to Mac* in the tool and pick a Mac from the list. Sentinel finds Macs running Sentinel Companion over Bonjour, on the same Wi-Fi network or through peer-to-peer Wi-Fi, the link AirDrop uses, when the two aren't on one network. In the iOS Simulator, the Mac is listed as *This Mac* and reached on localhost.
+
+The first connection to a Mac pairs the two. Both show the same six-digit code: confirm it on the device, then allow the connection on the Mac. Later connections are made without asking, and the app reconnects to the last Mac on its own while the connection is switched on, including after it comes back from the background. Everything sent between the two is encrypted with keys only the paired device and Mac hold. The device keeps its pairings in `Library/Sentinel`, so *ClearAppDataTool* doesn't undo them.
+
+Sentinel Companion opens the first device that connects. Its *Network* view shows the app's requests as a timeline, newest at the bottom, with the selected request's headers, body and timing beside it. The toolbar pauses the timeline, filters it to errors, mocked requests or one host, and searches it. *Mocks* lists the app's API mocks with a checkmark to switch each one; creating or editing a mock opens it beside the timeline, and *Mock This Response* starts one from a request. Every change is made on the device, and the mock controls are disabled while it's disconnected. Requests and log messages come from [Pulse](https://github.com/kean/Pulse), so the app needs *PulseTool*, for the store it logs to. Bodies over 1 MB are cut off.
+
+*Network* and *Logs* in the toolbar, also on ⌘1 and ⌘2, switch between the timeline and the app's log messages. *Logs* lists the messages the app stores in Pulse, for example with `LoggerStore.shared.storeMessage(label:level:message:)`, as they're stored, with the time, level and label of each. The selected message shows its whole text, its metadata and the file, line and function it was logged from. The toolbar filters the messages by level and searches their text and label. *Pause* holds both views still, and *Clear* empties the one shown. Messages written with `print`, `NSLog` or Apple's `Logger` don't show up. Messages over 64 KB are cut off.
+
+Sentinel Companion can also share what it shows with an AI agent such as Claude Code, through an [MCP](https://modelcontextprotocol.io) server on the Mac. The *Agent* menu in the toolbar chooses what the agent sees:
+
+- *Off*, the default. The server isn't running.
+- *All Requests and Messages*: every captured request and log message of the open device.
+- *Selected Requests and Messages*: only the ones you mark. Both views get a *Share* column, and their context menus get *Share with Agent*, *Stop Sharing* and *Share All Visible*, which marks every row the filters show. Marks belong to the open device and go when another device is opened.
+
+In both *All* and *Selected*, the agent also sees and manages the device's API mocks. It can create, change, switch and delete mocks made on the device, and switch mocking on or off as a whole. Mocks defined in the app's code can only be switched on or off; the agent can't change or delete them.
+
+The server listens on `127.0.0.1` only, on port 47654, or the next free one up to 47663. If all ten are in use, it doesn't start and sharing goes back to *Off*. Every request needs a token, which is kept in the Keychain. *Settings › Agent Access* shows the server's address and the token, and, while the server runs, the command that adds it to Claude Code:
+
+```sh
+claude mcp add --transport http sentinel http://127.0.0.1:47654/mcp --header "Authorization: Bearer <token>"
+```
+
+*Regenerate* makes a new token and ends every agent's session at once; add the server again with the new command.
+
+The agent gets these tools:
+
+| Tool | What it does |
+|---|---|
+| `get_device` | The open app and device: names, versions, whether it's connected, how many requests and messages were captured and shared, whether the view is paused and mocking is on |
+| `list_requests` | Requests, newest first, without headers or bodies; filtered by method, host, path, status, errors, mocked requests or text |
+| `get_request` | One request's headers, timing, body sizes, error and a `curl` command without the body |
+| `get_request_body` | The request's or the response's body as text, up to 16 KB unless the agent asks for more (at most 1 MB) |
+| `list_log_messages` | Log messages, newest first, with the first 300 characters of each; filtered by minimum level, label or text |
+| `get_log_message` | One message's whole text, metadata, and the file, line and function it was logged from |
+| `list_mocks`, `get_mock` | The app's mocks, and one mock with its response headers and body |
+| `create_mock` | A new mock on the device |
+| `create_mock_from_request` | A mock that answers like a shared request was answered |
+| `update_mock` | Changes a mock made on the device |
+| `set_mock_enabled` | Switches one mock on or off |
+| `set_mocking_enabled` | Switches API mocking on or off |
+| `delete_mock` | Deletes a mock made on the device |
+
+Lists come first, and a body is sent only when the agent asks for one. Before anything reaches the agent, secrets are replaced with `•••• (redacted, N characters)`. Masking goes by name, from two lists edited in the same settings pane: header names (by default `Authorization`, `Cookie`, `X-API-Key` and a few more) and keys (such as `password`, `token`, `api_key` and `client_secret`). It covers headers, URL query items and the password in a URL, JSON and form bodies, log metadata, and values after a listed name in text, such as `token=…`, `password: …` or `<pin>…</pin>`. `Authorization` keeps its scheme, as in `Bearer •••• (redacted, 412 characters)`. Names ignore case, spaces, `_` and `-`, and a name of 5 or more characters also matches names ending with it, so `token` covers `sessionToken`. A secret with no listed name next to it, such as a bare token in a sentence or a field with another name, isn't caught. For a session with sensitive data, use *Selected* and share only what the agent needs.
+
+Sentinel Companion needs macOS 15, and building it needs Xcode 26.2 or later. The package itself still supports iOS 15 and macOS 13.
+
+Finding Macs needs local network access, so the app's Info.plist needs a usage description and the Bonjour service Sentinel looks for:
+
+```xml
+<key>NSLocalNetworkUsageDescription</key>
+<string>Sentinel connects to Sentinel Companion on your local network to show the app's network traffic.</string>
+<key>NSBonjourServices</key>
+<array>
+    <string>_sentinel._tcp</string>
+</array>
+```
+
+`NSBonjourServices` is an array, so it can't be set with an `INFOPLIST_KEY_` build setting. To keep both keys out of release builds, put them in an Info.plist used only by the configurations that include Sentinel. The tool says which keys are missing. Nothing is searched for, and the system doesn't ask for local network access, until the connection is switched on in the tool.
+
+The tool is available on iOS.
 
 ## Contributing
 

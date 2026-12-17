@@ -10,11 +10,6 @@ import Foundation
 /// Answers requests that match a switched-on mock, in place of the network.
 final class APIMockingURLProtocol: URLProtocol {
 
-    /// Pulse marks a logged request as mocked when its current request carries this header.
-    static let pulseMockedHeaderName = "X-PulseRequestMocked"
-    /// Added to every mocked response, naming the mock that answered.
-    static let mockHeaderName = "X-Sentinel-Mock"
-
     // Only read and written on the thread that loads the request.
     private var isStopped = false
 
@@ -27,7 +22,7 @@ final class APIMockingURLProtocol: URLProtocol {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest {
         var request = request
         // `setValue`, not `addValue`: a request can be canonicalized more than once.
-        request.setValue("true", forHTTPHeaderField: pulseMockedHeaderName)
+        request.setValue("true", forHTTPHeaderField: APIMockHeader.pulseMocked)
         return request
     }
 
@@ -122,7 +117,7 @@ private extension APIMockingURLProtocol {
     func responseHeaders(for mock: APIMock, overrides: [String: String]) -> [String: String] {
         var headers = [
             "Content-Type": "application/json",
-            Self.mockHeaderName: mock.id
+            APIMockHeader.mockName: mock.id
         ]
         // Header names are case-insensitive, so an override replaces a default spelled differently.
         for (name, value) in overrides {

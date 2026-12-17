@@ -8,7 +8,7 @@
 import Foundation
 
 /// Checks and re-indents JSON typed or pasted into the mock editor.
-enum JSONFormatter {
+package enum JSONFormatter {
 
     static func isValid(_ text: String) -> Bool {
         (try? JSONSerialization.jsonObject(with: Data(text.utf8), options: [.fragmentsAllowed])) != nil
@@ -18,7 +18,7 @@ enum JSONFormatter {
     ///
     /// Works on the text rather than through `JSONSerialization`, which would reorder keys and rewrite
     /// numbers such as `1234.10`.
-    static func prettyPrinted(_ text: String) -> String? {
+    package static func prettyPrinted(_ text: String) -> String? {
         guard isValid(text) else { return nil }
 
         let characters = Array(text)
@@ -83,7 +83,7 @@ enum JSONFormatter {
     ///
     /// Keyboards with smart punctuation turn typed `"` into `“` or `”`. Valid JSON is returned as it is,
     /// so typographic quotes inside string values, common in Croatian „text“, are left alone.
-    static func repairingQuotes(in text: String) -> String {
+    package static func repairingQuotes(in text: String) -> String {
         guard !isValid(text) else { return text }
         let repaired = text
             .replacingOccurrences(of: "[“”„‟″]", with: "\"", options: .regularExpression)

@@ -5,12 +5,14 @@
 //  Created by Nikola Simunko on 22.09.2025..
 //
 
+import Pulse
 import SwiftUI
 
 /// Demonstrates `ClearAppDataTool`: save the current state, clear the app data from Sentinel, then
 /// relaunch — both values should read as empty again. Also seeds sample crashes for `CrashDetectionTool`.
 ///
 /// Also demonstrates `APIMockingTool`: switch on a repository mock in Sentinel, then fetch the repository.
+/// And it stores Pulse messages, for `PulseTool` and Sentinel Companion's Logs view.
 struct MenuView: View {
 
     @State private var userDefaultsValue: String?
@@ -48,6 +50,18 @@ struct MenuView: View {
                 }
                 .disabled(isFetchingRepository)
             }
+
+            Section(
+                header: Text("Pulse logs"),
+                footer: Text("Stores messages in Pulse. With Sentinel Companion connected, they show up in its Logs view.")
+            ) {
+                Button("Log a message at each level") {
+                    logMessageAtEachLevel()
+                }
+                Button("Log a message over 64 KB") {
+                    logLongMessage()
+                }
+            }
         }
         .listStyle(InsetGroupedListStyle())
         .navigationTitle("Menu")
@@ -83,5 +97,26 @@ private extension MenuView {
             repositoryValue = await RepositoryProvider.fetch()
             isFetchingRepository = false
         }
+    }
+
+    /// From warning up, the messages carry metadata, so the Companion's detail pane has some to show.
+    func logMessageAtEachLevel() {
+        for level in LoggerStore.Level.allCases {
+            LoggerStore.shared.storeMessage(
+                label: "example",
+                level: level,
+                message: "A \(level.name) message from the example app's menu",
+                metadata: level >= .warning ? ["screen": .string("Menu"), "level": .string(level.name)] : nil
+            )
+        }
+    }
+
+    /// Sentinel Companion cuts messages off at 64 KB; this one is about 86 KB.
+    func logLongMessage() {
+        LoggerStore.shared.storeMessage(
+            label: "example",
+            level: .debug,
+            message: String(repeating: "Sentinel Companion cuts off long messages. ", count: 2_000)
+        )
     }
 }

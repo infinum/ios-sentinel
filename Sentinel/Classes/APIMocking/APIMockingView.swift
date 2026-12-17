@@ -7,12 +7,14 @@
 
 import SwiftUI
 
-struct APIMockingView: View {
+struct APIMockingView<Store: APIMockStoring>: View {
 
     let title: String
-
-    // The store is a singleton, so observing it directly survives `SentinelListView` rebuilding this view.
-    @ObservedObject private var store = APIMockStore.shared
+    // Observed rather than owned: the app's store is a singleton, so it survives `SentinelListView` rebuilding
+    // this view.
+    @ObservedObject var store: Store
+    /// The request toast switch, which only the device's own mocks have.
+    var requestToasts: Binding<Bool>? = nil
     @State private var searchText = ""
     @State private var editor: APIMockEditorRoute?
     @State private var expandedGroups: Set<String> = []
@@ -25,10 +27,13 @@ struct APIMockingView: View {
                     #if os(macOS)
                     .toggleStyle(.switch)
                     #endif
+                    .disabled(!store.isEditable)
                     .accessibilityIdentifier(AccessibilityIdentifier.apiMockingMasterSwitch)
                 #if os(iOS)
-                Toggle("Show a toast for mocked requests", isOn: requestToastSwitch)
-                    .accessibilityIdentifier(AccessibilityIdentifier.apiMockingRequestToastSwitch)
+                if let requestToasts {
+                    Toggle("Show a toast for mocked requests", isOn: requestToasts)
+                        .accessibilityIdentifier(AccessibilityIdentifier.apiMockingRequestToastSwitch)
+                }
                 #endif
             }
 
@@ -38,6 +43,7 @@ struct APIMockingView: View {
                 HStack {
                     TextField("Search mocks", text: $searchText)
                     Button("New mock", action: createMock)
+                        .disabled(!store.isEditable)
                         .accessibilityIdentifier(AccessibilityIdentifier.apiMockingNewButton)
                 }
             }
@@ -70,6 +76,7 @@ struct APIMockingView: View {
                 Button(action: createMock) {
                     Image(systemName: "plus")
                 }
+                .disabled(!store.isEditable)
                 .accessibilityLabel("New mock")
                 .accessibilityIdentifier(AccessibilityIdentifier.apiMockingNewButton)
             }
@@ -88,9 +95,14 @@ struct APIMockingView: View {
         .sheet(item: $editor) { route in
             APIMockEditorView(
                 route: route,
-                store: store,
+                isEditable: store.isEditable,
+                save: store.save,
+                delete: store.delete,
                 dismiss: { editor = nil }
             )
+            #if os(macOS)
+            .frame(minWidth: 520, minHeight: 600)
+            #endif
         }
     }
 }
@@ -148,14 +160,16 @@ private extension APIMockingView {
     func row(for mock: APIMock, isLocal: Bool) -> some View {
         APIMockRow(
             mock: mock,
+            warning: store.warning(for: mock),
             isOn: Binding(
                 get: { store.isEnabled(mock) },
                 set: { store.setEnabled($0, for: mock) }
             ),
+            isEditable: store.isEditable,
             didSelect: { open(mock, isLocal: isLocal) }
         )
         .swipeActions {
-            if isLocal {
+            if isLocal && store.isEditable {
                 Button(role: .destructive) {
                     mockPendingDeletion = mock
                 } label: {
@@ -174,7 +188,7 @@ private extension APIMockingView {
             } label: {
                 Label("Duplicate", systemImage: "plus.square.on.square")
             }
-            if isLocal {
+            if isLocal && store.isEditable {
                 Button(role: .destructive) {
                     mockPendingDeletion = mock
                 } label: {
@@ -213,13 +227,6 @@ private extension APIMockingView {
         Binding(
             get: { store.isMockingEnabled },
             set: { store.setMockingEnabled($0) }
-        )
-    }
-
-    var requestToastSwitch: Binding<Bool> {
-        Binding(
-            get: { store.showsRequestToasts },
-            set: { store.setShowsRequestToasts($0) }
         )
     }
 

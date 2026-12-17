@@ -40,7 +40,7 @@ struct APIMockingURLProtocolTests {
         #expect(String(decoding: data, as: UTF8.self) == #"{ "error": "unavailable" }"#)
         #expect(httpResponse.value(forHTTPHeaderField: "Content-Type") == "text/plain")
         #expect(httpResponse.value(forHTTPHeaderField: "X-Custom") == "1")
-        #expect(httpResponse.value(forHTTPHeaderField: APIMockingURLProtocol.mockHeaderName) == "Products")
+        #expect(httpResponse.value(forHTTPHeaderField: APIMockHeader.mockName) == "Products")
     }
 
     @Test("The finished task's current request carries the header Pulse marks mocked requests by")
@@ -56,7 +56,7 @@ struct APIMockingURLProtocolTests {
             task?.resume()
         }
 
-        #expect(task.currentRequest?.value(forHTTPHeaderField: APIMockingURLProtocol.pulseMockedHeaderName) == "true")
+        #expect(task.currentRequest?.value(forHTTPHeaderField: APIMockHeader.pulseMocked) == "true")
     }
 
     @Test("A network error mock fails the request with that error")

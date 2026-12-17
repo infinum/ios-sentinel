@@ -10,7 +10,9 @@ import SwiftUI
 struct APIMockRow: View {
 
     let mock: APIMock
+    let warning: String?
     @Binding var isOn: Bool
+    let isEditable: Bool
     let didSelect: () -> Void
 
     var body: some View {
@@ -39,7 +41,7 @@ struct APIMockRow: View {
                             .foregroundColor(.secondary)
                             .lineLimit(2)
                     }
-                    if let warning = mock.warning {
+                    if let warning {
                         Text(warning)
                             .font(.caption1Regular)
                             .foregroundColor(.red)
@@ -56,6 +58,7 @@ struct APIMockRow: View {
                 #if os(macOS)
                 .toggleStyle(.switch)
                 #endif
+                .disabled(!isEditable)
                 .accessibilityIdentifier(AccessibilityIdentifier.toggle(mock.name))
         }
         .padding(.vertical, 4)
@@ -66,17 +69,11 @@ struct APIMockRow: View {
 
 private extension APIMockRow {
 
-    /// Green for a successful response, red for an error status or a network error, grey otherwise.
+    /// The status's color, and red for a network error.
     var statusColor: Color {
         switch mock.response {
-        case .http(let statusCode, _, _):
-            switch statusCode {
-            case 200..<300: return .green
-            case 400..<600: return .red
-            default: return .gray
-            }
-        case .networkError:
-            return .red
+        case .http(let statusCode, _, _): return Color.httpStatus(statusCode)
+        case .networkError: return .red
         }
     }
 }

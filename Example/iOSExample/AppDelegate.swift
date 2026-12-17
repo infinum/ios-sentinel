@@ -9,6 +9,7 @@
 import UIKit
 import Sentinel
 import SentinelPulse
+import SentinelMacConnection
 import Pulse
 
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -72,7 +73,8 @@ private extension AppDelegate {
                 ClearAppDataTool(),
                 CustomLocationTool(),
                 apiMockingTool,
-                PulseTool()
+                PulseTool(),
+                MacConnectionTool()
             ],
             preferences: optionSwitchItems,
             // The default; pass `false` to leave out the Show touches toggle and its `sendEvent(_:)` hook.
