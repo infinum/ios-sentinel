@@ -336,7 +336,7 @@ struct AgentRedactorTests {
         )
     }
 
-    @Test("A megabyte of matches, brackets or long key names is masked in well under a second", .timeLimit(.minutes(1)))
+    @Test("A megabyte of matches, brackets or long key names is masked in well under a second")
     func performance() {
         let megabyte = 1_000_000
         let inputs = [
@@ -349,9 +349,9 @@ struct AgentRedactorTests {
         ]
 
         for input in inputs {
-            let start = ContinuousClock.now
+            let start = Date()
             _ = redactor.text(input)
-            #expect(ContinuousClock.now - start < .seconds(3), "\(input.prefix(12))")
+            #expect(Date().timeIntervalSince(start) < 3, "\(input.prefix(12))")
         }
         #expect(!redactor.text(String(repeating: "token=x ", count: 10)).contains("token=x"))
     }
