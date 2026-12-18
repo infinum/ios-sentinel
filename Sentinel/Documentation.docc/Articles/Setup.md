@@ -93,7 +93,7 @@ public func setup(with configuration: Configuration) {
 
 When the trigger fires, Sentinel is dismissed if it is already shown, and presented otherwise.
 
-On iPad an app can have several windows. Sentinel uses the window scene you last interacted with (touched, typed in or switched to) to present itself, check whether it is shown, dismiss itself, show the API mock toast and fill the Device tab. Scenes on an external display or AirPlay screen are ignored. Each window has its own Sentinel: if it is open in window A and the trigger fires in window B, it opens in B as well, and triggering it in B again closes only B.
+On iPad an app can have several windows. Sentinel uses the window scene you last interacted with (touched or typed in) to present itself, check whether it is shown, dismiss itself, show the API mock toast and fill the Device tab. Scenes on an external display or AirPlay screen are ignored. Each window has its own Sentinel: if it is open in window A and the trigger fires in window B, it opens in B as well, and triggering it in B again closes only B.
 
 A custom ``SourceScreenProvider`` on iOS can implement three more methods, `showTools(for:in:)`, `isShown(in:)` and `dismiss(in:)`, which get the `UIWindowScene` Sentinel picked. They have default implementations which call `showTools(for:)`, `isShown()` and `dismiss()`, so an existing provider keeps compiling and works as before. Implement them to present in the right window on iPad. When no scene is foreground-active, Sentinel calls the methods without a scene.
 

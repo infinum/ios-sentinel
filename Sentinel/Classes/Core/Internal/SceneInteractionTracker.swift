@@ -11,9 +11,13 @@ import UIKit
 
 /// Remembers the window scene the user last interacted with.
 ///
-/// Triggers don't say which window they came from, and `isKeyWindow` can't tell: it is per scene (every scene of an iPad
-/// simulator reported one, even those that weren't foreground-active), so it isn't known to single out one scene. The scene the user last touched, typed in or switched
-/// to is the best answer to "which window is the user in". Use from the main thread.
+/// Triggers don't say which window they came from, and `isKeyWindow` can't tell: it is per scene (every scene of an
+/// iPad simulator reported one, even those that weren't foreground-active), so it isn't known to single out one scene.
+/// The scene the user last touched or typed in is the best answer to "which window is the user in".
+///
+/// Scene activation and key window notifications only fill in a scene while none is recorded: when the app comes back
+/// to the foreground, or Split View or Slide Over changes, every active scene posts them in no particular order, so
+/// letting them replace the recorded scene would move it to whichever scene posted last. Use from the main thread.
 final class SceneInteractionTracker {
 
     // MARK: - Internal properties
@@ -36,10 +40,10 @@ final class SceneInteractionTracker {
         let center = NotificationCenter.default
         observers = [
             center.addObserver(forName: UIScene.didActivateNotification, object: nil, queue: .main) { [weak self] notification in
-                self?.record(notification.object as? UIWindowScene)
+                self?.recordIfNoneRecorded(notification.object as? UIWindowScene)
             },
             center.addObserver(forName: UIWindow.didBecomeKeyNotification, object: nil, queue: .main) { [weak self] notification in
-                self?.record((notification.object as? UIWindow)?.windowScene)
+                self?.recordIfNoneRecorded((notification.object as? UIWindow)?.windowScene)
             }
         ]
     }
@@ -50,10 +54,32 @@ final class SceneInteractionTracker {
         self.scene = scene
     }
 
-    /// Called for every event a window receives. Hovering a pointer over a window isn't a sign the user is working in it.
+    /// Remembers the scene a scene activation or key window notification names, unless a scene is already recorded
+    /// and still connected.
+    func recordIfNoneRecorded(_ scene: UIWindowScene?) {
+        guard Self.notificationMayRecord(over: self.scene?.activationState) else { return }
+        record(scene)
+    }
+
+    /// Called for every event a window receives.
     func recordInteraction(_ event: UIEvent, in window: UIWindow) {
-        guard event.type != .hover else { return }
+        guard Self.isInteraction(event.type) else { return }
         record(window.windowScene)
+    }
+
+    /// Whether a scene activation or key window notification may record its scene, given the activation state of the
+    /// recorded scene (`nil` when none is recorded, or it was closed and released). A recorded scene that is only in the
+    /// background or inactive keeps its place: `HostingScene` skips it until it is foreground-active again.
+    static func notificationMayRecord(over recordedState: UIScene.ActivationState?) -> Bool {
+        guard let recordedState else { return true }
+        return recordedState == .unattached
+    }
+
+    /// Whether an event shows the user is working in the window that receives it: a touch (a finger, a pencil, or a
+    /// pointer click) or a key or button press. Pointer hovering and scrolling, trackpad pinches and rotations, motion
+    /// and remote control events don't, because the pointer can be over one window while the user types in another.
+    static func isInteraction(_ type: UIEvent.EventType) -> Bool {
+        type == .touches || type == .presses
     }
 }
 

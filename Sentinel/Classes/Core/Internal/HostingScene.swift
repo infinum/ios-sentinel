@@ -25,7 +25,7 @@ enum HostingScene {
         /// The scene is in the foreground and receives events.
         let isForegroundActive: Bool
 
-        /// The user last touched, typed in or switched to this scene.
+        /// The user last touched or typed in this scene.
         let isLastInteractionScene: Bool
 
         /// One of the scene's windows is the key window. That is per scene, so it can't single out one of several

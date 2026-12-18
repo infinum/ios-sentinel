@@ -32,10 +32,11 @@ extension IntegrationTests {
             #expect(HostingScene.current(fallBackToAnyScene: true) === scene)
         }
 
-        @Test("The tracker remembers the scene a scene activation or key window notification names")
-        func trackerFollowsNotifications() throws {
+        @Test("Scene activation and key window notifications leave the scene the user is in recorded")
+        func trackerKeepsSceneOnNotifications() throws {
             let scene = try #require(HostingScene.current())
             SceneInteractionTracker.shared.start()
+            SceneInteractionTracker.shared.record(scene)
 
             NotificationCenter.default.post(name: UIScene.didActivateNotification, object: scene)
             #expect(SceneInteractionTracker.shared.scene === scene)
