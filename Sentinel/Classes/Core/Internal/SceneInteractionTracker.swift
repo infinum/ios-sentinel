@@ -98,8 +98,10 @@ extension UIWindow {
     // Not `swizzled_`, unlike `Trigger.swift`: ShowTime adds `swizzled_sendEvent(_:)` to `UIWindow`,
     // and two categories with the same selector would undo each other's exchange.
     @objc func sentinel_sendEvent(_ event: UIEvent) {
-        sentinel_sendEvent(event) // original implementation, always first
+        // Recorded before the event is delivered: a trigger can fire while it is handled (a `.touchDown` action or a
+        // `pressesBegan` override), and it must already see this window's scene, not the previous one.
         SceneInteractionTracker.shared.recordInteraction(event, in: self)
+        sentinel_sendEvent(event) // original implementation
         guard TouchVisualizer.shared.isDrawing, event.type == .touches else { return }
         TouchVisualizer.shared.handle(event.touches(for: self) ?? [], in: self)
     }
