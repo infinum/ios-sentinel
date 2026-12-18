@@ -153,7 +153,7 @@ The `sourceScreenProvider` object is of type `SourceScreenProvider` which shows 
 
 On iOS the `SourceScreenProvider.default` finds the current top ViewController in the window the user is in, and presents *Sentinel* on top of it.
 
-On iPad an app can have several windows (Split View, Stage Manager, multiple windows). *Sentinel* uses the window scene which contains the app's key window to present itself, to check whether it is shown, to dismiss itself, to show the API mock toast and to fill the Device tab. Scenes on an external display or AirPlay screen are ignored. Each window has its own *Sentinel*: if it is open in window A and the trigger fires in window B, it opens in B as well, and triggering it in B again closes only B.
+On iPad an app can have several windows (Split View, Stage Manager, multiple windows). *Sentinel* uses the window scene you last interacted with (touched, typed in or switched to) to present itself, to check whether it is shown, to dismiss itself, to show the API mock toast and to fill the Device tab. Scenes on an external display or AirPlay screen are ignored. Each window has its own *Sentinel*: if it is open in window A and the trigger fires in window B, it opens in B as well, and triggering it in B again closes only B.
 
 A custom `SourceScreenProvider` on iOS can implement three more methods, which get the `UIWindowScene` *Sentinel* picked. They have default implementations which call `showTools(for:)`, `isShown()` and `dismiss()`, so an existing provider keeps compiling and works as before. Implement them to present in the right window on iPad. When no scene is foreground-active, *Sentinel* calls the methods without a scene.
 
@@ -275,7 +275,7 @@ PreferencesTool.Section(
 )
 ```
 
-On iOS, Sentinel adds a **Sentinel** section in front of your own sections. It contains the **Show touches** toggle, which draws a circle under every finger so screen recordings show where the tester tapped. The toggle is off by default and needs no code in your app. To leave the section out, pass `showsTouchesToggle: false` to `Configuration`; Sentinel then never installs the touch hook, even if the toggle was left on in an earlier build. It stays on across launches: after a relaunch it takes effect once `Sentinel.shared.setup(with:)` runs or, if your app only calls `createSentinelView(with:)`, once that view is first created.
+On iOS, Sentinel adds a **Sentinel** section in front of your own sections. It contains the **Show touches** toggle, which draws a circle under every finger so screen recordings show where the tester tapped. The toggle is off by default and needs no code in your app. To leave the section out, pass `showsTouchesToggle: false` to `Configuration`; Sentinel then never draws touches, even if the toggle was left on in an earlier build. It stays on across launches: after a relaunch it takes effect once `Sentinel.shared.setup(with:)` runs or, if your app only calls `createSentinelView(with:)`, once that view is first created.
 
 Show touches has some limitations:
 - Touches outside the app's windows aren't shown, such as alerts, system sheets and, on iOS 17 and later, the system keyboard.

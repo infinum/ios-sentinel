@@ -13,6 +13,37 @@ struct HostingSceneTests {
 
     // MARK: - Active scenes
 
+    @Test("The scene the user last interacted with wins when every active scene reports a key window")
+    func lastInteractionSceneWins() {
+        let scenes = [
+            TestScene("first", isForegroundActive: true, containsKeyWindow: true),
+            TestScene("second", isForegroundActive: true, isLastInteractionScene: true, containsKeyWindow: true),
+            TestScene("third", isForegroundActive: true, containsKeyWindow: true)
+        ]
+
+        #expect(pick(from: scenes) == "second")
+    }
+
+    @Test("An inactive scene the user last interacted with doesn't beat an active one")
+    func inactiveLastInteractionSceneLoses() {
+        let scenes = [
+            TestScene("inactive", isLastInteractionScene: true),
+            TestScene("active", isForegroundActive: true, containsKeyWindow: true)
+        ]
+
+        #expect(pick(from: scenes) == "active")
+    }
+
+    @Test("The last interaction beats the key window even when the key window scene comes first")
+    func lastInteractionBeatsKeyWindow() {
+        let scenes = [
+            TestScene("key window", isForegroundActive: true, containsKeyWindow: true),
+            TestScene("interacted", isForegroundActive: true, isLastInteractionScene: true)
+        ]
+
+        #expect(pick(from: scenes) == "interacted")
+    }
+
     @Test("The scene containing the key window wins over an earlier foreground-active scene")
     func keyWindowSceneWins() {
         let scenes = [
@@ -61,6 +92,14 @@ struct HostingSceneTests {
         #expect(pick(from: scenes, fallBackToAnyScene: true) == "first")
     }
 
+    @Test("When falling back to any scene, the one the user last interacted with is preferred")
+    func fallbackPrefersLastInteractionScene() {
+        let scenes = [TestScene("first"), TestScene("second", isLastInteractionScene: true)]
+
+        #expect(pick(from: scenes, fallBackToAnyScene: true) == "second")
+        #expect(pick(from: scenes) == nil)
+    }
+
     @Test("An active scene is still preferred when falling back to any scene")
     func activeSceneBeatsFallback() {
         let scenes = [TestScene("inactive"), TestScene("active", isForegroundActive: true)]
@@ -75,6 +114,16 @@ struct HostingSceneTests {
     }
 
     // MARK: - Non-app scenes
+
+    @Test("A scene that isn't an app scene is never picked, even if active and last interacted with")
+    func nonAppLastInteractionSceneIsIgnored() {
+        let scenes = [
+            TestScene("external display", isApplicationScene: false, isForegroundActive: true, isLastInteractionScene: true),
+            TestScene("app", isForegroundActive: true)
+        ]
+
+        #expect(pick(from: scenes) == "app")
+    }
 
     @Test("A scene that isn't an app scene is never picked, even if active and holding the key window")
     func nonAppSceneIsIgnored() {
@@ -108,12 +157,14 @@ private extension HostingSceneTests {
             _ name: String,
             isApplicationScene: Bool = true,
             isForegroundActive: Bool = false,
+            isLastInteractionScene: Bool = false,
             containsKeyWindow: Bool = false
         ) {
             self.name = name
             traits = HostingScene.Traits(
                 isApplicationScene: isApplicationScene,
                 isForegroundActive: isForegroundActive,
+                isLastInteractionScene: isLastInteractionScene,
                 containsKeyWindow: containsKeyWindow
             )
         }

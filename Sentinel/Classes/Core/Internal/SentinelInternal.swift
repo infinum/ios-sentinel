@@ -38,6 +38,16 @@ extension Sentinel {
         #endif
     }
 
+    /// Starts remembering which window the user interacts with, so a trigger knows which scene it came from.
+    ///
+    /// Called eagerly from both public entry points: the scene is picked when the trigger fires, so tracking can't
+    /// wait until Sentinel is first opened.
+    static func startTrackingSceneInteractions() {
+        #if os(iOS)
+        SceneInteractionTracker.shared.start()
+        #endif
+    }
+
     func preselectedTabIndex(for tab: SentinelTab, tabItems: [SentinelTabItem]) -> Int {
         tabItems
             .enumerated()

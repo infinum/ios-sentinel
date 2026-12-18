@@ -25,16 +25,21 @@ enum HostingScene {
         /// The scene is in the foreground and receives events.
         let isForegroundActive: Bool
 
-        /// One of the scene's windows is the app's key window, so the user is in this scene.
+        /// The user last touched, typed in or switched to this scene.
+        let isLastInteractionScene: Bool
+
+        /// One of the scene's windows is the key window. That is per scene, so it can't single out one of several
+        /// active scenes; it only breaks the tie when the user hasn't interacted with any of them yet.
         let containsKeyWindow: Bool
     }
 
     /// Picks a scene, kept free of UIKit so unit tests can check the ordering with plain values on any platform.
     ///
     /// Only app scenes are considered. Among those it picks, in order:
-    /// 1. the foreground-active scene that contains the key window;
-    /// 2. any foreground-active scene;
-    /// 3. any scene, only when `fallBackToAnyScene` is `true`.
+    /// 1. the foreground-active scene the user last interacted with;
+    /// 2. the foreground-active scene that contains the key window;
+    /// 3. any foreground-active scene;
+    /// 4. the scene the user last interacted with, or else any scene, only when `fallBackToAnyScene` is `true`.
     ///
     /// - Parameters:
     ///   - scenes: The connected scenes.
@@ -50,13 +55,17 @@ enum HostingScene {
             .filter(\.traits.isApplicationScene)
         let activeScenes = appScenes.filter(\.traits.isForegroundActive)
 
+        if let interactedScene = activeScenes.first(where: \.traits.isLastInteractionScene) {
+            return interactedScene.scene
+        }
         if let keyScene = activeScenes.first(where: \.traits.containsKeyWindow) {
             return keyScene.scene
         }
         if let activeScene = activeScenes.first {
             return activeScene.scene
         }
-        return fallBackToAnyScene ? appScenes.first?.scene : nil
+        guard fallBackToAnyScene else { return nil }
+        return (appScenes.first(where: \.traits.isLastInteractionScene) ?? appScenes.first)?.scene
     }
 }
 
@@ -65,9 +74,11 @@ extension HostingScene {
 
     /// The scene the user is in, or `nil` when the app has no foreground-active scene.
     ///
-    /// "The scene the user is in" is the one whose windows include the app's key window, as shake events reach
-    /// `UIApplication` through the key window's responder chain. It is not `scene.keyWindow != nil`: on iOS 15+ every
-    /// scene with a window has a `keyWindow`. Call on the main thread.
+    /// "The scene the user is in" is the one they last interacted with (`SceneInteractionTracker`). The key window can't
+    /// be relied on: `isKeyWindow` is per scene (an iPad simulator reported a key window for every scene, even ones
+    /// that weren't foreground-active), so it isn't known to single out one scene when several are active, and
+    /// `scene.keyWindow != nil` is true for every scene with a window on iOS 15+. The key window only breaks the tie before any interaction was recorded,
+    /// which is all there is to go on on an iPhone anyway. Call on the main thread.
     ///
     /// - Parameter fallBackToAnyScene: Whether to return a connected app scene when none is foreground-active.
     ///   Only the Device info should pass `true`: presenting Sentinel or showing a toast in a scene that isn't on
@@ -86,6 +97,7 @@ extension HostingScene {
         Traits(
             isApplicationScene: isApplicationScene(scene),
             isForegroundActive: scene.activationState == .foregroundActive,
+            isLastInteractionScene: scene === SceneInteractionTracker.shared.scene,
             containsKeyWindow: scene.windows.contains(where: \.isKeyWindow)
         )
     }

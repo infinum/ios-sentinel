@@ -15,7 +15,7 @@ extension IntegrationTests {
     @MainActor
     struct HostingSceneIntegrationTests {
 
-        @Test("The current scene is the host app's foreground-active scene with the key window")
+        @Test("The current scene is the host app's foreground-active scene")
         func currentSceneIsHostAppScene() throws {
             let scene = try #require(HostingScene.current())
 
@@ -29,6 +29,28 @@ extension IntegrationTests {
         func fallbackKeepsActiveScene() throws {
             let scene = try #require(HostingScene.current())
 
+            #expect(HostingScene.current(fallBackToAnyScene: true) === scene)
+        }
+
+        @Test("The tracker remembers the scene a scene activation or key window notification names")
+        func trackerFollowsNotifications() throws {
+            let scene = try #require(HostingScene.current())
+            SceneInteractionTracker.shared.start()
+
+            NotificationCenter.default.post(name: UIScene.didActivateNotification, object: scene)
+            #expect(SceneInteractionTracker.shared.scene === scene)
+
+            let window = try #require(scene.windows.first)
+            NotificationCenter.default.post(name: UIWindow.didBecomeKeyNotification, object: window)
+            #expect(SceneInteractionTracker.shared.scene === scene)
+        }
+
+        @Test("The scene the tracker remembers is the one picked")
+        func recordedSceneIsPicked() throws {
+            let scene = try #require(HostingScene.current())
+            SceneInteractionTracker.shared.record(scene)
+
+            #expect(HostingScene.current() === scene)
             #expect(HostingScene.current(fallBackToAnyScene: true) === scene)
         }
 
