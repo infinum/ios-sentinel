@@ -47,6 +47,59 @@ struct TouchVisualizerTests {
         #expect(!TouchVisualizer(userDefaults: isolatedDefaults.defaults).isEnabled)
     }
 
+    // MARK: - Drawing
+
+    @Test("A toggle left on in an earlier launch doesn't draw until it's restored")
+    func savedToggleDoesNotDrawBeforeRestore() {
+        TouchVisualizer(userDefaults: isolatedDefaults.defaults).isEnabled = true
+
+        let visualizer = TouchVisualizer(userDefaults: isolatedDefaults.defaults)
+
+        #expect(visualizer.isEnabled)
+        #expect(!visualizer.isDrawing)
+    }
+
+    @Test("Restoring a toggle left on starts drawing")
+    func restoreStartsDrawing() {
+        TouchVisualizer(userDefaults: isolatedDefaults.defaults).isEnabled = true
+        let visualizer = TouchVisualizer(userDefaults: isolatedDefaults.defaults)
+
+        visualizer.restore()
+
+        #expect(visualizer.isDrawing)
+    }
+
+    @Test("Restoring a toggle that's off doesn't draw")
+    func restoreWhileOffDoesNotDraw() {
+        let visualizer = TouchVisualizer(userDefaults: isolatedDefaults.defaults)
+
+        visualizer.restore()
+
+        #expect(!visualizer.isDrawing)
+    }
+
+    @Test("Turning it on starts drawing and turning it off stops it")
+    func toggleControlsDrawing() {
+        let visualizer = TouchVisualizer(userDefaults: isolatedDefaults.defaults)
+
+        visualizer.isEnabled = true
+        #expect(visualizer.isDrawing)
+
+        visualizer.isEnabled = false
+        #expect(!visualizer.isDrawing)
+    }
+
+    @Test("Turning off a restored toggle stops drawing")
+    func disablingRestoredToggleStopsDrawing() {
+        TouchVisualizer(userDefaults: isolatedDefaults.defaults).isEnabled = true
+        let visualizer = TouchVisualizer(userDefaults: isolatedDefaults.defaults)
+        visualizer.restore()
+
+        visualizer.isEnabled = false
+
+        #expect(!visualizer.isDrawing)
+    }
+
     // MARK: - Indicators
 
     @Test("A touch that begins adds an indicator under the finger")
