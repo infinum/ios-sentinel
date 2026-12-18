@@ -30,11 +30,15 @@ extension IntegrationTests {
         }
 
         @Test("The screen section describes the foreground scene")
-        func screenSection() {
-            let rows = DeviceInfoProvider.screenSection.items.map(\.title)
+        func screenSection() throws {
+            let hostScene = try #require(HostingScene.current())
+
+            let rows = DeviceInfoProvider.screenSection(for: hostScene).items.map(\.title)
 
             #expect(rows.starts(with: ["Screen size", "Screen resolution", "Screen scale", "Max refresh rate"]))
             #expect(rows.contains("Orientation"))
+            #expect(rows.contains("Window size"))
+            #expect(rows.contains("Safe area insets"))
         }
     }
 }

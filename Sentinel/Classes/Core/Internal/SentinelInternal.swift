@@ -14,10 +14,10 @@ extension Sentinel {
     static func createTabItems(
         with tools: [Tool],
         preferences: [PreferencesTool.Section],
-        showsTouchesToggle: Bool = true
+        showsTouchesToggle: Bool = true,
+        report: SentinelReport = SentinelReport()
     ) -> [SentinelTabItem] {
         let builtIn = showsTouchesToggle ? builtInPreferences : []
-        let report = SentinelReport()
         return [
             SentinelTabItem(tab: .device, report: report),
             SentinelTabItem(tab: .application, report: report),
@@ -35,6 +35,16 @@ extension Sentinel {
         #if os(iOS)
         guard configuration.showsTouchesToggle else { return }
         TouchVisualizer.shared.restore()
+        #endif
+    }
+
+    /// Starts remembering which window the user interacts with, so a trigger knows which scene it came from.
+    ///
+    /// Called eagerly from both public entry points: the scene is picked when the trigger fires, so tracking can't
+    /// wait until Sentinel is first opened.
+    static func startTrackingSceneInteractions() {
+        #if os(iOS)
+        SceneInteractionTracker.shared.start()
         #endif
     }
 

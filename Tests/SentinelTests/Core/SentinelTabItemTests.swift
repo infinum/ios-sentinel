@@ -8,7 +8,9 @@
 import Testing
 @testable import Sentinel
 
+// Reads UIKit scene state on iOS, which must happen on the main thread.
 @Suite("Sentinel tabs")
+@MainActor
 struct SentinelTabItemTests {
 
     private let tabItems = Sentinel.createTabItems(

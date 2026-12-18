@@ -36,7 +36,7 @@ extension APIMockToastPresenter {
     /// Shows the launch toast once a scene is on screen, as the tool is usually made before the app has a window.
     func showLaunchToast(_ message: APIMockToastMessage) {
         isShowingLaunchToast = true
-        if activeScene != nil {
+        if HostingScene.current() != nil {
             show(message)
             return
         }
@@ -45,13 +45,17 @@ extension APIMockToastPresenter {
             forName: UIScene.didActivateNotification,
             object: nil,
             queue: OperationQueue.main
-        ) { [weak self] _ in
-            guard let self else { return }
+        ) { [weak self] notification in
+            // An external display or AirPlay scene can activate before the app's own: keep waiting for the app's.
+            guard let self,
+                  let scene = notification.object as? UIWindowScene,
+                  HostingScene.isApplicationScene(scene)
+            else { return }
             if let observer = activationObserver {
                 NotificationCenter.default.removeObserver(observer)
             }
             activationObserver = nil
-            show(message)
+            show(message, in: scene)
         }
     }
 
@@ -66,8 +70,12 @@ extension APIMockToastPresenter {
     }
 
     /// Shows the message, or puts it in place of the one already up, and starts the timer again.
-    private func show(_ message: APIMockToastMessage) {
-        guard let window = window ?? makeWindow() else { return }
+    ///
+    /// The toast follows the user: when they have moved to another window since the last toast, it appears there.
+    ///
+    /// - Parameter scene: The scene to show in. `nil` picks the one the user is in.
+    private func show(_ message: APIMockToastMessage, in scene: UIWindowScene? = nil) {
+        guard let window = window(in: scene ?? HostingScene.current()) else { return }
         self.window = window
         withAnimation(.easeOut(duration: 0.25)) {
             model.message = message
@@ -85,14 +93,20 @@ extension APIMockToastPresenter {
 
 private extension APIMockToastPresenter {
 
-    var activeScene: UIWindowScene? {
-        UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .first { $0.activationState == .foregroundActive }
+    /// The window to show in: the one up already, or a new one when the user is in another scene now.
+    ///
+    /// With no scene, such as while the app goes to the background, the current window stays, so the toast isn't lost.
+    func window(in scene: UIWindowScene?) -> UIWindow? {
+        guard let scene else { return window }
+        if let window, window.windowScene === scene { return window }
+        // Hidden right away, not after a fade: the windows share one model, so the old one would keep showing the
+        // message next to the new one until it is hidden.
+        window?.isHidden = true
+        window = nil
+        return makeWindow(in: scene)
     }
 
-    func makeWindow() -> UIWindow? {
-        guard let scene = activeScene else { return nil }
+    func makeWindow(in scene: UIWindowScene) -> UIWindow {
         let window = APIMockToastWindow(windowScene: scene)
         window.windowLevel = UIWindow.Level.alert + 1
         let controller = UIHostingController(rootView: APIMockToastContainer(model: model))
@@ -113,10 +127,12 @@ private extension APIMockToastPresenter {
             model.message = nil
         }
         burst = APIMockRequestBurst()
-        // Released after the fade, unless a new toast came in meanwhile.
+        // Released after the fade, unless a new toast came in meanwhile. It captures the window it means to release:
+        // if the user switched scenes during the fade, `window` is the new scene's one by then, which must stay up.
+        let fadingWindow = window
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
-            guard let self, model.message == nil else { return }
-            window?.isHidden = true
+            guard let self, model.message == nil, let fadingWindow, window === fadingWindow else { return }
+            fadingWindow.isHidden = true
             window = nil
         }
     }

@@ -8,6 +8,16 @@
 #if os(iOS)
 import UIKit
 
+// MARK: - Sections
+
+extension DeviceInfoProvider {
+
+    /// The sections of the Device tab, with the window-dependent ones describing the given scene.
+    static func sections(for scene: UIWindowScene?) -> [CustomInfoTool.Section] {
+        [deviceSection, powerSection, screenSection(for: scene), localeSection, accessibilitySection(for: scene)]
+    }
+}
+
 // MARK: - Device
 
 extension DeviceInfoProvider {
@@ -94,8 +104,8 @@ extension DeviceInfoProvider {
 
 extension DeviceInfoProvider {
 
-    static var screenSection: CustomInfoTool.Section {
-        let scene = foregroundWindowScene
+    /// Without a scene, the section describes the main screen and has no window rows.
+    static func screenSection(for scene: UIWindowScene?) -> CustomInfoTool.Section {
         let screen = scene?.screen ?? .main
         let window = scene?.keyWindow
 
@@ -125,12 +135,6 @@ extension DeviceInfoProvider {
         return CustomInfoTool.Section(title: "Screen", items: items)
     }
 
-    /// The scene the user is looking at, or any scene when none is in the foreground.
-    private static var foregroundWindowScene: UIWindowScene? {
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        return scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
-    }
-
     private static func orientation(of orientation: UIInterfaceOrientation) -> String {
         switch orientation {
         case .portrait: "Portrait"
@@ -146,10 +150,10 @@ extension DeviceInfoProvider {
 
 extension DeviceInfoProvider {
 
-    static var accessibilitySection: CustomInfoTool.Section {
+    static func accessibilitySection(for scene: UIWindowScene?) -> CustomInfoTool.Section {
         CustomInfoTool.Section(title: "Accessibility", items: [
             CustomInfoTool.Item(title: "Text size", value: textSize),
-            CustomInfoTool.Item(title: "Appearance", value: appearance),
+            CustomInfoTool.Item(title: "Appearance", value: appearance(of: scene)),
             CustomInfoTool.Item(title: "VoiceOver", value: yesNo(UIAccessibility.isVoiceOverRunning)),
             CustomInfoTool.Item(title: "Reduce Motion", value: yesNo(UIAccessibility.isReduceMotionEnabled)),
             CustomInfoTool.Item(title: "Increase Contrast", value: yesNo(UIAccessibility.isDarkerSystemColorsEnabled)),
@@ -164,8 +168,8 @@ extension DeviceInfoProvider {
     }
 
     /// Read from the scene rather than the window, so a style the app forces on its window doesn't hide the device setting.
-    private static var appearance: String {
-        switch foregroundWindowScene?.traitCollection.userInterfaceStyle {
+    private static func appearance(of scene: UIWindowScene?) -> String {
+        switch scene?.traitCollection.userInterfaceStyle {
         case .light: "Light"
         case .dark: "Dark"
         default: unknown

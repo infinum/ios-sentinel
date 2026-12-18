@@ -30,16 +30,21 @@ final class MockSourceScreenProvider: SourceScreenProvider {
     var isShownResult = false
     private(set) var showToolsCount = 0
     private(set) var dismissCount = 0
+    /// Whether each call, in order, ran on the main thread.
+    private(set) var callsOnMainThread: [Bool] = []
 
     func showTools(for view: some View) {
+        callsOnMainThread.append(Thread.isMainThread)
         showToolsCount += 1
     }
 
     func isShown() -> Bool {
-        isShownResult
+        callsOnMainThread.append(Thread.isMainThread)
+        return isShownResult
     }
 
     func dismiss() {
+        callsOnMainThread.append(Thread.isMainThread)
         dismissCount += 1
     }
 }

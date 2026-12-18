@@ -16,18 +16,23 @@ final class TouchVisualizer {
 
     static let shared = TouchVisualizer()
 
-    /// Turning it on installs the `sendEvent(_:)` hook the first time. Turning it off removes the indicators of touches in progress.
+    /// Turning it on installs the shared `sendEvent(_:)` hook (see `SceneInteractionTracker.swift`) the first time. Turning it off removes the indicators of touches in progress.
     var isEnabled: Bool {
         didSet {
             guard isEnabled != oldValue else { return }
             userDefaults.set(isEnabled, forKey: Self.userDefaultsKey)
+            isDrawing = isEnabled
             if isEnabled {
-                UIWindow.installTouchVisualizerHook
+                UIWindow.installSendEventHook
             } else {
                 removeAllIndicators()
             }
         }
     }
+
+    /// Whether the hook draws touches. The hook is always installed for the scene tracker, so a toggle left on in
+    /// an earlier launch must not draw before `restore()` says the configuration allows it.
+    private(set) var isDrawing = false
 
     // MARK: - Private properties
 
@@ -49,7 +54,8 @@ final class TouchVisualizer {
     /// Installs the hook if the toggle was left on in a previous launch.
     func restore() {
         guard isEnabled else { return }
-        UIWindow.installTouchVisualizerHook
+        isDrawing = true
+        UIWindow.installSendEventHook
     }
 
     func handle(_ touches: Set<UITouch>, in window: UIWindow) {
@@ -121,26 +127,6 @@ private extension TouchVisualizer {
     func removeAllIndicators() {
         indicators.values.forEach { $0.removeFromSuperview() }
         indicators.removeAll()
-    }
-}
-
-// MARK: - UIWindow swizzle
-
-extension UIWindow {
-
-    static let installTouchVisualizerHook: Void = {
-        guard let originalMethod = class_getInstanceMethod(UIWindow.self, #selector(UIWindow.sendEvent(_:))),
-              let swizzledMethod = class_getInstanceMethod(UIWindow.self, #selector(UIWindow.sentinel_sendEvent(_:)))
-        else { return }
-        method_exchangeImplementations(originalMethod, swizzledMethod)
-    }()
-
-    // Not `swizzled_`, unlike `Trigger.swift`: ShowTime adds `swizzled_sendEvent(_:)` to `UIWindow`,
-    // and two categories with the same selector would undo each other's exchange.
-    @objc func sentinel_sendEvent(_ event: UIEvent) {
-        sentinel_sendEvent(event) // original implementation, always first
-        guard TouchVisualizer.shared.isEnabled, event.type == .touches else { return }
-        TouchVisualizer.shared.handle(event.touches(for: self) ?? [], in: self)
     }
 }
 

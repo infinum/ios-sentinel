@@ -6,6 +6,9 @@
 //
 
 import Foundation
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// Defines singleton instance of the Sentinel.
 ///
@@ -29,13 +32,15 @@ public final class Sentinel {
     /// - Parameter configuration: The configuration used to setup current instance of the Sentinel.
     public func setup(with configuration: Configuration) {
         Self.restoreBuiltInPreferences(for: configuration)
+        Self.startTrackingSceneInteractions()
         self.configuration = configuration
         configuration.trigger?.subscribe {
-            guard !configuration.sourceScreenProvider.isShown() else {
-                configuration.sourceScreenProvider.dismiss()
-                return
+            // A trigger can fire on any queue (`NotificationTrigger` takes one), but scenes and presenting need the main thread.
+            if Thread.isMainThread {
+                Self.toggleTools(with: configuration)
+            } else {
+                DispatchQueue.main.async { Self.toggleTools(with: configuration) }
             }
-            configuration.sourceScreenProvider.showTools(for: Self.createSentinelView(with: configuration))
         }
     }
 
@@ -43,11 +48,47 @@ public final class Sentinel {
     ///
     /// - Parameter configuration: The configuration used to setup current instance of the Sentinel.
     public static func createSentinelView(with configuration: Configuration) -> SentinelTabBarView {
+        createSentinelView(with: configuration, report: SentinelReport())
+    }
+
+    // MARK: - Internal methods
+
+    #if os(iOS)
+    /// Creates the Sentinel View with tools, its Device tab describing the given scene.
+    static func createSentinelView(with configuration: Configuration, scene: UIWindowScene) -> SentinelTabBarView {
+        createSentinelView(with: configuration, report: SentinelReport(deviceSections: DeviceInfoProvider.sections(for: scene)))
+    }
+    #endif
+
+    /// Dismisses Sentinel when it is shown, and presents it otherwise.
+    private static func toggleTools(with configuration: Configuration) {
+        let provider = configuration.sourceScreenProvider
+        #if os(iOS)
+        // Pick the scene once, so checking, dismissing and presenting all work in the same window.
+        if let scene = HostingScene.current() {
+            guard !provider.isShown(in: scene) else {
+                provider.dismiss(in: scene)
+                return
+            }
+            provider.showTools(for: createSentinelView(with: configuration, scene: scene), in: scene)
+            return
+        }
+        #endif
+        guard !provider.isShown() else {
+            provider.dismiss()
+            return
+        }
+        provider.showTools(for: createSentinelView(with: configuration))
+    }
+
+    private static func createSentinelView(with configuration: Configuration, report: SentinelReport) -> SentinelTabBarView {
         restoreBuiltInPreferences(for: configuration)
+        startTrackingSceneInteractions()
         let tabItems = createTabItems(
             with: configuration.tools,
             preferences: configuration.preferences,
-            showsTouchesToggle: configuration.showsTouchesToggle
+            showsTouchesToggle: configuration.showsTouchesToggle,
+            report: report
         )
 
         return SentinelTabBarView(tabs: tabItems)
@@ -91,7 +132,7 @@ public extension Sentinel {
         ///     - tools: Tools available from the Sentinel.
         ///     - preferences: Section items which can allow or deny an activity inside the app
         ///     - showsTouchesToggle: Whether the Preferences tab starts with Sentinel's own section and its Show touches toggle.
-        ///       Pass `false` to leave the section out and never install the touch hook, even if the toggle was left on. Only used on iOS.
+        ///       Pass `false` to leave the section out and never draw touches, even if the toggle was left on. Only used on iOS.
         public init(
             trigger: Trigger? = nil,
             sourceScreenProvider: SourceScreenProvider = SourceScreenProviders.default,

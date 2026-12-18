@@ -80,7 +80,40 @@ When setting up with a Trigger, the setup method has to be used.
 public func setup(with configuration: Configuration) {
     self.configuration = configuration
     configuration.trigger?.subscribe {
-        configuration.sourceScreenProvider.showTools(for: Self.createSentinelView(with: configuration))
+        let provider = configuration.sourceScreenProvider
+        // On iOS, Sentinel first picks the window scene the user is in and calls the `in:` versions of these methods.
+        guard !provider.isShown() else {
+            provider.dismiss()
+            return
+        }
+        provider.showTools(for: Self.createSentinelView(with: configuration))
+    }
+}
+```
+
+When the trigger fires, Sentinel is dismissed if it is already shown, and presented otherwise.
+
+On iPad an app can have several windows. Sentinel uses the window scene you last interacted with (touched or typed in) to present itself, check whether it is shown, dismiss itself, show the API mock toast and fill the Device tab. Scenes on an external display or AirPlay screen are ignored. Each window has its own Sentinel: if it is open in window A and the trigger fires in window B, it opens in B as well, and triggering it in B again closes only B.
+
+A custom ``SourceScreenProvider`` on iOS can implement three more methods, `showTools(for:in:)`, `isShown(in:)` and `dismiss(in:)`, which get the `UIWindowScene` Sentinel picked. They have default implementations which call `showTools(for:)`, `isShown()` and `dismiss()`, so an existing provider keeps compiling and works as before. Implement them to present in the right window on iPad. When no scene is foreground-active, Sentinel calls the methods without a scene.
+
+```swift
+struct CustomSourceScreenProvider: SourceScreenProvider {
+
+    func showTools(for view: some View) { /* ... */ }
+    func isShown() -> Bool { /* ... */ }
+    func dismiss() { /* ... */ }
+
+    func showTools(for view: some View, in scene: UIWindowScene) {
+        scene.keyWindow?.rootViewController?.present(UIHostingController(rootView: view), animated: true)
+    }
+
+    func isShown(in scene: UIWindowScene) -> Bool {
+        scene.keyWindow?.rootViewController?.presentedViewController is UIHostingController<SentinelTabBarView>
+    }
+
+    func dismiss(in scene: UIWindowScene) {
+        scene.keyWindow?.rootViewController?.dismiss(animated: true)
     }
 }
 ```
@@ -195,7 +228,7 @@ PreferencesTool.Section(
 )
 ```
 
-On iOS, **Sentinel** adds a "Sentinel" section in front of your own sections, with a **Show touches** toggle that draws a circle under every finger so screen recordings show where the tester tapped. It is off by default and needs no code in your app. To leave the section out, pass `showsTouchesToggle: false` to `Configuration`; Sentinel then never installs the touch hook, even if the toggle was left on in an earlier build. It stays on across launches: after a relaunch it takes effect once `Sentinel.shared.setup(with:)` runs or, if your app only calls `createSentinelView(with:)`, once that view is first created. Show touches has some limitations:
+On iOS, **Sentinel** adds a "Sentinel" section in front of your own sections, with a **Show touches** toggle that draws a circle under every finger so screen recordings show where the tester tapped. It is off by default and needs no code in your app. To leave the section out, pass `showsTouchesToggle: false` to `Configuration`; Sentinel then never draws touches, even if the toggle was left on in an earlier build. It stays on across launches: after a relaunch it takes effect once `Sentinel.shared.setup(with:)` runs or, if your app only calls `createSentinelView(with:)`, once that view is first created. Show touches has some limitations:
 
 - Touches outside the app's windows aren't shown, such as alerts, system sheets and, on iOS 17 and later, the system keyboard.
 - Indicators appear in recordings and screenshots, including taps on custom PIN pads and in-app secure keypads.
